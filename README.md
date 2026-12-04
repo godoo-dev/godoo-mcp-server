@@ -81,6 +81,37 @@ following up on mutations; there is no automatic replay or multi-RPC rollback.
 See [Code Mode authorization, examples and limits](docs/api.md#server-side-code-mode).
 Final results use the same inline/private-storage delivery described below.
 
+## Field audience metadata
+
+The Node server uses a matching `@godoo-dev/introspection` build that provides
+`odoo-introspect audience-manifest`. A locally packed build works in a
+container with the package installed. Configure one Node server per private
+persistent directory:
+
+| Environment variable | Value |
+| --- | --- |
+| `ODOO_METADATA_DIR` | Absolute directory owned by the server UID with mode `0700` |
+| `ODOO_METADATA_EXECUTABLE` | Absolute path to `odoo-introspect` |
+| `ODOO_METADATA_URL` and `ODOO_METADATA_DATABASE` | Odoo base URL and exact database |
+| `ODOO_METADATA_USERNAME` and `ODOO_METADATA_PASSWORD` | Dedicated login with access to the database UUID, installed modules, task fields and combined QWeb views |
+
+Store the scanner credential in deployment secrets. Stock Odoo Settings grants
+these reads alongside broader access. Keep the scanner UID out of Code Mode
+policy targets and use a separate default MCP login.
+
+Enqueue as the server UID with `docker exec <container> godoo-mcp-server refresh-metadata`.
+For Code Mode, set `"refreshMetadata": true` for the operator's authenticated
+target in `ODOO_CODE_POLICY`:
+
+```json
+{"code":"return await refreshMetadata();","effects":["mutate"],"max_return_bytes":null}
+```
+
+The background job writes the private `audience.json` manifest, which is also
+readable by the client libraries. The server checks freshness periodically and
+rechecks the database identity after restarting. See [field discovery and
+write responses](docs/api.md#field-audience).
+
 ## Configure artifact storage
 
 Set storage variables in the server process environment (or the deployment's

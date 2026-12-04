@@ -145,6 +145,8 @@ revalidation each get their own concurrency group and are never cancelled by
 another run. Local runs do not establish hosted permissions, protections or
 registry acceptance.
 
+`publish.yml` accepts an optional full `candidate_sha`. When supplied, the release tag must peel to that commit before qualification.
+
 The [manual publish workflow](../.github/workflows/publish.yml) resolves a
 version-matching tag reachable from main and validates that immutable source.
 `publish=false` is the default. Promotion verifies candidate identities and checks

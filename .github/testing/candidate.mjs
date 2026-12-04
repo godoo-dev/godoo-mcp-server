@@ -753,6 +753,8 @@ function resolveRelease() {
     throw new Error("Dispatch an immutable version tag from main");
   const ref = `refs/tags/${process.env.RELEASE_TAG}`;
   const sha = output("git", ["rev-parse", `${ref}^{commit}`]);
+  if (process.env.EXPECTED_CANDIDATE && process.env.EXPECTED_CANDIDATE !== sha)
+    throw new Error("The release tag resolved to a different source SHA");
   run("git", ["checkout", "--detach", sha]);
   requireReleaseRef(ref, sha, metadata().version);
   if (!process.env.GITHUB_OUTPUT) throw new Error("Missing workflow output destination");

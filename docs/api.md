@@ -333,6 +333,27 @@ diagnostics rather than exposing Odoo's opaque property/option IDs. Readable chi
 do not grant access to their definition parent. Read/merge/write cannot preserve
 hidden stored keys or prevent concurrent lost updates and moves after preflight.
 
+## Field audience
+
+With [field audience metadata](../README.md#field-audience-metadata)
+configured for the database, `discovery_get_fields` adds `audience` alongside
+the native `fields`. It reports the scan status, coverage and positive evidence
+for visible fields. A fresh, covered scan labels the remaining fields
+`no-known-exposure` within that coverage. An uncovered model returns
+`not-covered`.
+
+Successful `record_create` and `record_update` calls add advisory
+`audience_warnings` for written fields with positive evidence. Evidence
+names the rendering view and marks any template and ORM group conditions.
+A task write also reports `audience.status` if the manifest is stale or unavailable.
+
+Coverage is limited to curated expressions on Odoo 18 task token pages, including
+the task body and link preview. Token exposure can apply to employee-only
+projects. Anonymous access without a token, tracked fields, attachments,
+reports and email fall outside the scan.
+
+<!-- atlas: project/task-token-page-description -->
+
 ## Private result delivery
 
 `record_search` and `record_read` select data exactly as before. Their

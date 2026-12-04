@@ -1,3 +1,5 @@
+export const metadataRefreshMessage = '{"host":"refresh-metadata"}';
+
 export interface CodePort {
   dispatch(encoded: string): Promise<string>;
   close(reason: string): void;

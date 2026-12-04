@@ -3,6 +3,10 @@ name: Publish
 on:
   workflow_dispatch:
     inputs:
+      candidate_sha:
+        description: Expected full commit SHA of the release tag
+        type: string
+        default: ''
       tag:
         description: Immutable v<package-version> tag reachable from main
         required: true
@@ -38,6 +42,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           DISPATCH_REF: ${{ github.ref }}
+          EXPECTED_CANDIDATE: ${{ inputs.candidate_sha }}
         run: node .github/testing/candidate.mjs resolve-release
 
   validation:

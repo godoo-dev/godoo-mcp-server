@@ -4,14 +4,27 @@ import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { cleanupExpired } from "./artifacts.js";
 import { createNodeCodeExecutor } from "./code-node.js";
+import { enqueueMetadataRefresh, startMetadataJobs } from "./metadata-jobs.js";
 import { createHandler, version } from "./server.js";
 import { createStorage } from "./storage.js";
 import type { Runtime } from "./types.js";
 
 if (process.argv.includes("--version")) {
   console.log(version);
+} else if (process.argv[2] === "refresh-metadata") {
+  try {
+    if (process.argv.length !== 3) throw new Error("No arguments are accepted");
+    console.log(JSON.stringify(await enqueueMetadataRefresh(process.env.ODOO_METADATA_DIR)));
+  } catch {
+    console.error("Could not enqueue metadata refresh for the configured private directory");
+    process.exitCode = 1;
+  }
 } else {
   const config = { ...process.env };
+  const metadataConfig = { ...config };
+  for (const key of Object.keys(config)) {
+    if (key.startsWith("ODOO_METADATA_")) delete config[key];
+  }
   if (config.GOOGLE_SERVICE_ACCOUNT && !config.GOOGLE_SERVICE_ACCOUNT_KEY) {
     config.GOOGLE_SERVICE_ACCOUNT_KEY = await readFile(config.GOOGLE_SERVICE_ACCOUNT, "utf8");
   }
@@ -29,6 +42,16 @@ if (process.argv.includes("--version")) {
     } catch {
       // Inline tools remain usable; exports fail safely with a public storage error.
       runtime.log?.({ event: "export_storage_unavailable" });
+    }
+  }
+  let stopMetadata: (() => void) | undefined;
+  if (metadataConfig.ODOO_METADATA_DIR) {
+    try {
+      const jobs = await startMetadataJobs(metadataConfig, runtime.log);
+      runtime.audience = jobs.audience;
+      stopMetadata = jobs.close;
+    } catch {
+      runtime.log?.({ event: "metadata_jobs_unavailable" });
     }
   }
   const handler = createHandler(runtime);
@@ -54,6 +77,7 @@ if (process.argv.includes("--version")) {
   interval.unref();
   const shutdown = () => {
     clearInterval(interval);
+    stopMetadata?.();
     http.close();
     void handler.close();
     setTimeout(() => {

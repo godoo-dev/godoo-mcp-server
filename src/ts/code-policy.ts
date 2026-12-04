@@ -9,7 +9,8 @@ import {
 } from "@godoo-dev/client";
 import { EFFECTS, type Effect, resolveRpcEffects } from "@godoo-dev/client/effects";
 import { z } from "zod";
-import { CODE_RPC_LIMITS, type CodePort } from "./code-contract.js";
+import { audienceBinding, targetUrl } from "./audience.js";
+import { CODE_RPC_LIMITS, type CodePort, metadataRefreshMessage } from "./code-contract.js";
 import { codeJsonDepth } from "./code-json.js";
 import type { Operation } from "./types.js";
 
@@ -49,6 +50,7 @@ const policySchema = z
             effective: manifest,
             addons: z.array(manifest).max(100).optional(),
             grants: z.array(grant).max(10000),
+            refreshMetadata: z.boolean().optional(),
           })
           .strict(),
       )
@@ -85,23 +87,6 @@ function bytes(value: string): number {
 }
 function failure(category: string, message: string): string {
   return JSON.stringify({ ok: false, error: { category, message } });
-}
-function targetUrl(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    )
-      return;
-    // Preserve the configured base path. Do not treat another installation on the same origin as equal.
-    return url.href.replace(/\/+$/, "");
-  } catch {
-    return;
-  }
 }
 function readPolicy(input: unknown): Policy | undefined {
   try {
@@ -236,7 +221,14 @@ export function createCodeGate(
   let uncertain = false;
   let resultBytes = 0;
   let argumentBytes = 0;
-  type Pending = { entry: CodeLedgerEntry; dispatched: boolean; mutating: boolean };
+  type Pending = {
+    entry: CodeLedgerEntry;
+    dispatched: boolean;
+    mutating: boolean;
+    metadata?: boolean;
+  };
+  type Admission = { invoke: () => Promise<unknown>; pending: Pending };
+  let metadataUsed = false;
   let active: Pending | undefined;
   const queued: { pending: Pending; resolve: (admitted: boolean) => void }[] = [];
 
@@ -244,7 +236,7 @@ export function createCodeGate(
   function finalizeActive(): void {
     if (active?.dispatched) {
       active.entry.outcome = "unknown";
-      active.entry.category = active.mutating ? "unknown_write" : "connection_failed";
+      active.entry.category = unknownCategory(active);
       if (active.mutating) uncertain = true;
       failed = true;
     } else if (active?.entry.outcome === "not_dispatched") {
@@ -284,7 +276,7 @@ export function createCodeGate(
     return failure(category, message);
   }
   /** Record one attempt and decide admission; a string is the refusal envelope. */
-  function admit(encoded: string): { request: RpcRequest; pending: Pending } | string {
+  function admit(encoded: string): Admission | string {
     if (entries.length >= CODE_RPC_LIMITS.attempts) {
       close("rpc_limit");
       return failure("rpc_limit", "Code Mode RPC attempt limit exceeded");
@@ -297,11 +289,12 @@ export function createCodeGate(
       outcome: "not_dispatched",
     };
     entries.push(entry);
+    if (encoded === metadataRefreshMessage) return admitMetadata(entry, encoded);
     const request = readRequest(entry, encoded);
     if (typeof request === "string") return request;
     return authorize(entry, request);
   }
-  function readRequest(entry: CodeLedgerEntry, encoded: string): RpcRequest | string {
+  function checkDispatch(entry: CodeLedgerEntry, encoded: string): string | undefined {
     if (closed || signal.aborted)
       return refuse(entry, "gate_closed", "Code Mode RPC dispatch is closed");
     argumentBytes += typeof encoded === "string" ? bytes(encoded) : 0;
@@ -309,14 +302,39 @@ export function createCodeGate(
       close("argument_limit");
       return refuse(entry, "argument_limit", "Code Mode RPC arguments exceed the size limit");
     }
+  }
+  function admitMetadata(entry: CodeLedgerEntry, encoded: string): Admission | string {
+    entry.method = "refresh-metadata";
+    const rejected = checkDispatch(entry, encoded);
+    if (rejected) return rejected;
+    if (!target?.refreshMetadata || !callerEffects.includes("mutate") || metadataUsed)
+      return refuse(
+        entry,
+        "policy_denied",
+        "Host policy does not authorize this metadata refresh",
+        true,
+      );
+    const binding = audienceBinding(operation);
+    if (!binding)
+      return refuse(
+        entry,
+        "metadata_unavailable",
+        "Metadata refresh is unavailable for this target",
+      );
+    metadataUsed = true;
+    return {
+      invoke: () => binding.enqueue(signal),
+      pending: { entry, dispatched: false, mutating: true, metadata: true },
+    };
+  }
+  function readRequest(entry: CodeLedgerEntry, encoded: string): RpcRequest | string {
+    const rejected = checkDispatch(entry, encoded);
+    if (rejected) return rejected;
     return (
       parseRequest(encoded) ?? refuse(entry, "invalid_rpc", "Invalid Code Mode model RPC request")
     );
   }
-  function authorize(
-    entry: CodeLedgerEntry,
-    request: RpcRequest,
-  ): { request: RpcRequest; pending: Pending } | string {
+  function authorize(entry: CodeLedgerEntry, request: RpcRequest): Admission | string {
     entry.model = request.model;
     entry.method = request.method;
     entry.effects = resolveRpcEffects(
@@ -336,7 +354,11 @@ export function createCodeGate(
     // Reserve this exact grant when admitting the attempt, including queued work.
     // Guest Promise.all is supported, while actual transport dispatch stays serial.
     used.set(matching, (used.get(matching) ?? 0) + 1);
-    return { request, pending };
+    return {
+      invoke: () =>
+        operation.client.call(request.model, request.method, request.args, request.kwargs),
+      pending,
+    };
   }
   /** Odoo has acknowledged the RPC. Delivery/serialization failures cannot undo that fact. */
   function acknowledge(pending: Pending, value: unknown): string {
@@ -367,9 +389,7 @@ export function createCodeGate(
     if (closed)
       return failure(
         entry.category ?? "gate_closed",
-        uncertain
-          ? "Odoo write outcome is unknown; do not retry automatically"
-          : "Code Mode RPC dispatch is closed",
+        uncertain ? unknownMessage(pending) : "Code Mode RPC dispatch is closed",
       );
     pending.dispatched = false;
     if (error instanceof OdooSafetyError) {
@@ -377,7 +397,9 @@ export function createCodeGate(
       entry.category = "write_not_approved";
       return failure("write_not_approved", "Odoo operation was not approved");
     }
-    return definiteRejection(error) ? reject(entry, error) : settleUnknown(pending);
+    return !pending.metadata && definiteRejection(error)
+      ? reject(entry, error)
+      : settleUnknown(pending);
   }
   function reject(entry: CodeLedgerEntry, error: unknown): string {
     entry.outcome = "rejected";
@@ -391,17 +413,22 @@ export function createCodeGate(
   function settleUnknown(pending: Pending): string {
     const { entry } = pending;
     entry.outcome = "unknown";
-    entry.category = pending.mutating ? "unknown_write" : "connection_failed";
+    entry.category = unknownCategory(pending);
     if (pending.mutating) {
       uncertain = true;
       close("unknown_write");
     }
-    return failure(
-      entry.category,
-      pending.mutating
-        ? "Odoo write outcome is unknown; do not retry automatically"
-        : "Odoo connection failed",
-    );
+    return failure(entry.category, unknownMessage(pending));
+  }
+  function unknownCategory(pending: Pending): string {
+    if (pending.metadata) return "metadata_enqueue_unknown";
+    return pending.mutating ? "unknown_write" : "connection_failed";
+  }
+  function unknownMessage(pending: Pending): string {
+    if (pending.metadata) return "Metadata enqueue outcome is unknown";
+    return pending.mutating
+      ? "Odoo write outcome is unknown; do not retry automatically"
+      : "Odoo connection failed";
   }
   /** Hand the dispatch slot to the next queued attempt, in FIFO order. */
   function release(pending: Pending): void {
@@ -423,7 +450,7 @@ export function createCodeGate(
     async dispatch(encoded) {
       const admission = admit(encoded);
       if (typeof admission === "string") return admission;
-      const { request, pending } = admission;
+      const { invoke, pending } = admission;
       if (active) {
         const admitted = await new Promise<boolean>((resolve) => queued.push({ pending, resolve }));
         // close() finalized queued entries synchronously. Do not mutate them after handback.
@@ -434,17 +461,14 @@ export function createCodeGate(
       try {
         signal.throwIfAborted();
         // Policy and arguments are detached snapshots; this grant was reserved on admission.
-        if (pending.mutating) operation.markWrite();
+        if (pending.mutating && !pending.metadata) operation.markWrite();
         pending.dispatched = true;
         const cancelled = new Promise<never>((_resolve, reject) => {
           abortListener = () => reject(new Error("Execution cancelled"));
           signal.addEventListener("abort", abortListener, { once: true });
           if (signal.aborted) abortListener();
         });
-        const value = await Promise.race([
-          operation.client.call(request.model, request.method, request.args, request.kwargs),
-          cancelled,
-        ]);
+        const value = await Promise.race([invoke(), cancelled]);
         return acknowledge(pending, value);
       } catch (error) {
         return settleFailure(pending, error);

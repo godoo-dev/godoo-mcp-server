@@ -23,7 +23,17 @@ export function codeReference(section = "index"): unknown {
     return {
       ...SDK_REFERENCE,
       supplier_revision: "ddb56e0312c08b809fdb6a97646449be0ebfefac",
-      globals: ["client", "sdk", "introspect", "introspection", "formatters", "console"],
+      globals: [
+        "client",
+        "sdk",
+        "introspect",
+        "introspection",
+        "formatters",
+        "console",
+        "refreshMetadata",
+      ],
+      refresh_metadata:
+        "await refreshMetadata() queues a Node host metadata refresh when the bound target policy enables it and requested effects include mutate.",
       syntax:
         "Async JavaScript function body; use return for the final JSON value. No imports or TypeScript syntax.",
       limits: CODE_LIMITS,
