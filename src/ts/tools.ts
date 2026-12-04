@@ -2,6 +2,7 @@ import type { Domain } from "@godoo-dev/client";
 import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import { deliverArtifact, deliverRecordResult } from "./artifacts.js";
+import { audienceAnnotations } from "./audience.js";
 import { PublicError } from "./errors.js";
 import {
   compileDomain,
@@ -157,14 +158,17 @@ export function registerTools({ register }: Registration): void {
       property_field: z.string().nullable().optional(),
       parent_id: z.number().int().nullable().optional(),
     },
-    async (args, { client }) => {
+    async (args, operation) => {
+      const { client } = operation;
+      const definitions = await client.call<Record<string, unknown>>(args.model, "fields_get", [], {
+        attributes: args.attributes?.length
+          ? args.attributes
+          : ["string", "type", "required", "readonly", "help", "relation"],
+      });
       const result: Record<string, unknown> = {
         model: args.model,
-        fields: await client.call(args.model, "fields_get", [], {
-          attributes: args.attributes?.length
-            ? args.attributes
-            : ["string", "type", "required", "readonly", "help", "relation"],
-        }),
+        fields: definitions,
+        ...audienceAnnotations(operation, args.model, Object.keys(definitions), "discovery"),
       };
       if (args.record_id != null || args.property_field != null || args.parent_id != null) {
         result.properties = await discover(
@@ -305,7 +309,11 @@ export function registerTools({ register }: Registration): void {
       payload,
       args.properties == null ? undefined : { lang: "en_US" },
     );
-    return { id, web_url: recordWebUrls(op.creds.url, args.model, [id])[String(id)] ?? null };
+    return {
+      id,
+      web_url: recordWebUrls(op.creds.url, args.model, [id])[String(id)] ?? null,
+      ...audienceAnnotations(op, args.model, Object.keys(payload), "write"),
+    };
   });
 
   add(
@@ -334,6 +342,7 @@ export function registerTools({ register }: Registration): void {
       return {
         success,
         web_urls: success ? recordWebUrls(op.creds.url, args.model, args.ids) : {},
+        ...(success ? audienceAnnotations(op, args.model, Object.keys(payload), "write") : {}),
       };
     },
   );

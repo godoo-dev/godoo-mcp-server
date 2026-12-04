@@ -271,7 +271,7 @@
   "discovery_get_fields": {
     "name": "discovery_get_fields",
     "title": "Discovery Get Fields",
-    "description": "Return field metadata for an Odoo model. Includes type, label, required, readonly, help text, and relational target model. Pass record_id for friendly property names and allowed choices, or property_field + parent_id before a child record exists. Properties are scoped to their definition parent.",
+    "description": "Return field metadata for an Odoo model. Includes type, label, required, readonly, help text, and relational target model. Pass record_id for friendly property names and allowed choices, or property_field + parent_id before a child record exists. Properties are scoped to their definition parent. When configured, audience metadata reports the scan status, coverage, and fields with potential exposure.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -859,7 +859,7 @@
   "record_create": {
     "name": "record_create",
     "title": "Record Create",
-    "description": "Create one record from ordinary values and optional properties, using {container: {friendly_name: value}} and discovered friendly choices. Supply each container's positive definition-parent ID in values. Omitted properties retain Odoo defaults; null clears. Do not mix raw containers with friendly properties. All properties are preflighted before one create. Returns id and web_url. Never retry an unknown write automatically.",
+    "description": "Create one record from ordinary values and optional properties, using {container: {friendly_name: value}} and discovered friendly choices. Supply each container's positive definition-parent ID in values. Omitted properties retain Odoo defaults; null clears. Do not mix raw containers with friendly properties. All properties are preflighted before one create. Returns id and web_url. Never retry an unknown write automatically. When configured, the result includes advisory warnings for fields with potential exposure.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -905,7 +905,7 @@
   "record_update": {
     "name": "record_update",
     "title": "Record Update",
-    "description": "Update ordinary fields through values. For one record, properties accepts {container: {friendly_name: value}} sparse changes using discovered names and choices. Omitted properties remain unchanged; null clears. Lists replace that property's selected values. Mixed values/properties use one write. Read/merge/write is non-atomic against concurrent edits. Never retry an unknown write automatically.",
+    "description": "Update ordinary fields through values. For one record, properties accepts {container: {friendly_name: value}} sparse changes using discovered names and choices. Omitted properties remain unchanged; null clears. Lists replace that property's selected values. Mixed values/properties use one write. Read/merge/write is non-atomic against concurrent edits. Never retry an unknown write automatically. When configured, the result includes advisory warnings for fields with potential exposure.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

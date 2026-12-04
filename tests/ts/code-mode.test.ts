@@ -96,6 +96,38 @@ describe("native SDK sandbox", () => {
       context: { lang: "es_ES", allowed_company_ids: [2] },
     });
   });
+  it("only queues guest refreshes for the authorized target and effect", async () => {
+    const { operation, run, spy } = fixture(undefined, ["mutate"]);
+    const policy = JSON.parse(operation.runtime.config.ODOO_CODE_POLICY ?? "{}");
+    const target = policy.targets[0];
+    const enqueue = vi.fn(async () => ({ status: "queued" as const }));
+    operation.runtime.audience = {
+      matches: () => true,
+      enqueue,
+      read: () => ({ status: "unavailable" }),
+    };
+    const code = "return await refreshMetadata();";
+    expect(await run(code)).toMatchObject({ status: "failed" });
+    target.refreshMetadata = true;
+    operation.runtime.config.ODOO_CODE_POLICY = JSON.stringify(policy);
+    expect(await run(code, { effects: ["read"] })).toMatchObject({ status: "failed" });
+    target.uids = [8];
+    operation.runtime.config.ODOO_CODE_POLICY = JSON.stringify(policy);
+    expect(await run(code)).toMatchObject({ status: "failed" });
+    expect(enqueue).not.toHaveBeenCalled();
+
+    target.uids = [7];
+    operation.runtime.config.ODOO_CODE_POLICY = JSON.stringify(policy);
+    expect(await run(code)).toMatchObject({
+      status: "success",
+      result: { status: "queued" },
+      ledger: [{ method: "refresh-metadata", outcome: "acknowledged" }],
+    });
+    expect(await run(`await refreshMetadata(); ${code}`)).toMatchObject({ status: "failed" });
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("retains actual introspection Maps and cache identity", async () => {
     const { run, spy } = fixture(async (model, method) =>
       method === "fields_get"

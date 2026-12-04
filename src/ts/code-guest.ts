@@ -3,6 +3,7 @@ import * as formatters from "@godoo-dev/introspection/formatters";
 import * as introspection from "@godoo-dev/introspection/portable";
 import structuredClone from "@ungap/structured-clone";
 import URLSearchParams from "@ungap/url-search-params";
+import { metadataRefreshMessage } from "./code-contract.js";
 
 // This entire module executes inside QuickJS. No host objects cross this boundary.
 const guest = globalThis as typeof globalThis & {
@@ -39,6 +40,12 @@ Object.assign(globalThis, {
   introspection,
   formatters,
   introspect: new introspection.Introspector(client),
+  async refreshMetadata(...args: unknown[]) {
+    if (args.length > 0) throw new TypeError("refreshMetadata takes no arguments");
+    const response = JSON.parse(await call(metadataRefreshMessage));
+    if (response.ok) return response.value;
+    throw Object.assign(new Error(response.error.message), { category: response.error.category });
+  },
   console: Object.fromEntries(
     ["log", "warn", "error", "info", "debug"].map((name) => [
       name,

@@ -2,6 +2,7 @@ import type { OdooClient } from "@godoo-dev/client";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { audienceManifest } from "../../src/ts/audience.js";
 import { getCatalogSnapshot, getModelEntryFromCache } from "../../src/ts/catalog.js";
 import { PublicError } from "../../src/ts/errors.js";
 import {
@@ -135,6 +136,69 @@ describe("operational tools", () => {
     });
     expect(read).toHaveBeenCalledExactlyOnceWith("res.partner", [7], ["name"]);
     expect(markWrite).not.toHaveBeenCalled();
+  });
+
+  it("reports covered audience fields and flags successful writes without exposing manifest internals", async () => {
+    const via = "project.portal_my_task";
+    const evidence = [
+      { audience: "token-link", kind: "rendered", via, templateGroups: false, fieldGroups: false },
+    ];
+    const coverage = { surface: "task-token-page", views: [via] };
+    const manifest = audienceManifest.parse({
+      schemaVersion: 1,
+      target: { url: "https://odoo.test", database: "testdb", uuid: "fixture", version: "18.0" },
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      fingerprint: "a".repeat(64),
+      models: { "project.task": { coverage, fields: { description: evidence, hidden: evidence } } },
+    });
+    const call = vi
+      .fn()
+      .mockResolvedValue({ description: { type: "html" }, sequence: { type: "integer" } });
+    const write = vi.fn().mockResolvedValue(true);
+    const create = vi.fn().mockResolvedValue(8);
+    const read = vi.fn(() => ({ status: "fresh" as "fresh" | "stale", manifest }));
+    const { invoke } = tools(
+      { call, write, create, getSession: () => ({ uid: 7, db: "testdb", session_id: "" }) },
+      {
+        config: {},
+        audience: { matches: () => true, read, enqueue: vi.fn() },
+      },
+    );
+
+    expect(await invoke("discovery_get_fields", { model: "project.task" })).toEqual({
+      model: "project.task",
+      fields: { description: { type: "html" }, sequence: { type: "integer" } },
+      audience: {
+        status: "fresh",
+        other_fields: "no-known-exposure",
+        coverage,
+        fields: { description: evidence },
+      },
+    });
+    const args = { model: "project.task", values: { description: "new text", sequence: 10 } };
+    expect(await invoke("record_update", { ...args, ids: [7] })).toMatchObject({
+      success: true,
+      audience_warnings: [{ field: "description", evidence }],
+    });
+    expect(write).toHaveBeenCalledOnce();
+    expect(await invoke("record_create", args)).toMatchObject({
+      id: 8,
+      audience_warnings: [{ field: "description", evidence }],
+    });
+    read.mockReturnValue({ status: "stale", manifest });
+    expect(await invoke("record_update", { ...args, ids: [7] })).toMatchObject({
+      success: true,
+      audience: { status: "stale" },
+    });
+    expect(await invoke("discovery_get_fields", { model: "project.task" })).toMatchObject({
+      audience: { status: "stale", fields: { description: evidence } },
+    });
+    const discovery = await invoke("discovery_get_fields", { model: "project.task" });
+    expect(JSON.stringify(discovery)).not.toContain("no-known-exposure");
+    read.mockImplementationOnce(() => {
+      throw new Error("storage failed");
+    });
+    expect(await invoke("record_update", { ...args, ids: [7] })).toMatchObject({ success: true });
   });
 
   it("does not dispatch an update without values", async () => {

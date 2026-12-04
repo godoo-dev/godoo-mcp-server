@@ -31,6 +31,7 @@ export interface Runtime {
     port: import("./code-contract.js").CodePort,
   ) => Promise<import("./code-contract.js").ExecutionResult>;
   config: Config;
+  audience?: import("./audience.js").AudienceRuntime;
   storage?: ObjectStore;
   log?: (event: Record<string, unknown>) => void;
   fetch?: typeof fetch;
