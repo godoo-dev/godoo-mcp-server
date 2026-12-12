@@ -246,6 +246,8 @@ describe("native SDK sandbox", () => {
     const objects = new Map<string, Uint8Array>();
     operation.runtime.storage = {
       sign: async () => "https://private.test/object",
+      signUpload: async () => "https://private.test/object",
+      get: async () => new Uint8Array(),
       put: async (key, value) => {
         objects.set(key, value);
       },

@@ -18,6 +18,7 @@ const nodeBanner =
   "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);";
 for (const [name, entry] of Object.entries({
   index: "server",
+  "index-node": "index-node",
   node: "node",
   worker: "worker",
   "code-node": "code-node",

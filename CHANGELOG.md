@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `attachments_upload` no longer accepts `content_base64`; file
+  bytes never pass through MCP. Supply exactly one of `upload_key` (from
+  `attachments_upload_prepare`) or `source_url`, a caller-owned HTTPS URL the
+  server fetches. It returns `id`, `size_bytes` and `sha256`.
+- `attachments_download` accepts an optional `upload_url`: the server PUTs the
+  bytes there with the attachment `Content-Type` and returns an external receipt
+  instead of a managed download URL. Its annotations now mark it destructive
+  because the PUT overwrites the caller's destination. Missing attachments return
+  `attachment_not_found`; oversized attachments are refused before their content
+  is read.
+- `attachments_download`, `attachments_upload` and `attachments_upload_prepare`
+  publish strict output schemas.
+- Conditional `"."` package export now routes Node consumers to `dist/index-node.mjs`
+  so `createHandler` defaults to the DNS-pinned external transport, while
+  `workerd`/`worker`/`browser`/`default` stay on `dist/index.mjs`.
+
+### Added
+
+- `attachments_upload_prepare` issues a short-lived presigned PUT URL and a
+  random staging key under `uploads/v1/`; staged objects are deleted after the
+  attachment is created, and the cleanup sweep removes abandoned ones.
+- `ODOO_ATTACHMENT_MAX_BYTES` bounds attachment transfers in both directions
+  (default 100 MiB on Node, 25 MiB on Workers, never above 100 MiB).
+- `ODOO_UPLOAD_URL_TTL_MINUTES` sets the upload URL lifetime (default 15, 1–60).
+
+### Security
+
+- Caller-supplied `source_url` and `upload_url` must be HTTPS without
+  credentials. Loopback, private, link-local, CGNAT, unique-local, unspecified,
+  `.local`, `.internal` and single-label hosts, including numeric and IPv4-mapped
+  forms, are refused, redirects are never followed and URLs are not echoed in
+  errors or logs. Node resolves the hostname once, requires every answer to be
+  public and connects to the validated address. Workers cannot pin DNS answers,
+  so a hostname that resolves to a private address remains a residual risk there.
+
 ## [0.3.1] - 2026-11-20
 
 Version 0.3.0 was tagged but never published.

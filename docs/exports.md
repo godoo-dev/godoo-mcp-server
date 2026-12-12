@@ -26,7 +26,7 @@ The signing clock starts immediately before upload. Retention starts from the
 provider's completed-upload timestamp, so a slow upload cannot cause deletion
 before the URL expires plus the configured grace. Receipts include `delete_after`.
 
-Node lists its versioned `exports/v1/` namespace at startup and every minute,
+Node lists its versioned `exports/v1/` and `uploads/v1/` namespaces at startup and every minute,
 deleting eligible managed objects. Workers runs the same sweep through its
 configured scheduled trigger. Each key records its original
 retention duration; the provider timestamp completes the durable deadline.
@@ -37,7 +37,7 @@ delay deletion; overdue objects are retried after recovery. If you change bucket
 or providers, keep cleanup running for the old bucket until its exports are gone.
 
 Keep public access disabled and restrict the server identity to the selected
-bucket's `exports/` prefix. It needs upload, read/sign, metadata, delete, and
+bucket's `exports/` and `uploads/` prefixes. It needs upload, read/sign, metadata, delete, and
 prefix-scoped list permissions. No bucket creation or public ACL is requested. Use a dedicated,
 unversioned export bucket; versioned buckets can retain older bytes after deletion.
 Keep the bucket private even after URLs expire.
@@ -140,18 +140,57 @@ provider and host: checksum/count agreement, private access rejection without a
 capability, a different object's rejection, bearer-access scope, actual configured
 expiry, timed deletion/recovery, and absence of rows in the calling model's context.
 
-## Attachment downloads
+## Attachment transfers
+
+Attachment bytes never pass through MCP in either direction.
+`ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default 100 MiB on
+Node and 25 MiB on Workers, and never above the 100 MiB artifact limit.
+
+### Downloads
 
 `attachments_download(attachment_id=123)` uses the same private storage and
 60 + 30 minute defaults for the original binary. Its receipt includes `id`,
 `name`, `mimetype`, `size_bytes`, `sha256`, `download_url` and expiry/cleanup
-information. Download the URL from calculation code and verify the checksum;
-attachment bytes and base64 are never included in the MCP response. Storage
-is required for nonempty attachments. Empty content retains the existing
-`attachment_has_no_content` error. This replaces the inline base64 response.
+information. Download the URL from calculation code and verify the checksum.
+Storage is required for nonempty attachments unless the caller supplies
+`upload_url`. Empty content returns `attachment_has_no_content`.
 The signed response uses the attachment MIME type (or `application/octet-stream`)
 and an attachment disposition with a safely encoded filename. Objects use random
 `.bin` keys alongside record `.json` keys in the managed namespace; cleanup handles
-both, including objects from earlier processes. The 100 MiB artifact limit applies
-to decoded attachment bytes. No new storage variables or consumer-supplied keys
-are introduced.
+both, including objects from earlier processes.
+
+With `attachments_download(attachment_id=123, upload_url=...)` the server PUTs
+the bytes, with `Content-Type` set to the attachment MIME type, to a URL the caller
+already controls, such as its own presigned S3, R2 or GCS PUT URL. No managed copy
+is created. The destination's access control is the caller's responsibility.
+
+### Uploads
+
+1. Call `attachments_upload_prepare`. It returns a presigned `upload_url`, an
+   `upload_key`, `expires_at` and `max_bytes`.
+2. PUT the raw bytes to `upload_url` before it expires.
+3. Call `attachments_upload(name=..., res_model=..., res_id=..., upload_key=...)`.
+   It returns `id`, `size_bytes` and `sha256`.
+
+`ODOO_UPLOAD_URL_TTL_MINUTES` sets the upload URL lifetime: default `15`, range
+`1`–`60`. Staging keys are `uploads/v1/<retention>/<64 hex>.bin`, where retention
+is the upload TTL plus `ODOO_EXPORT_CLEANUP_GRACE_MINUTES`. The server deletes the
+staged object after the attachment is created. If creation fails, the object stays
+so the call can be retried before expiry; the cleanup sweep deletes abandoned
+objects from `uploads/v1/` just as it does for `exports/v1/`.
+
+A caller that already stores the file can instead pass `source_url`, an HTTPS URL
+the server can GET. The server never deletes caller objects.
+
+### Caller URLs
+
+`source_url` and `upload_url` must be HTTPS without credentials. Loopback,
+private, link-local, CGNAT, unique-local, unspecified, `.local`, `.internal` and
+single-label hosts are refused, including numeric, trailing-dot and IPv4-mapped
+IPv6 spellings. Redirects are never followed. Bodies are read with a running byte
+count and abandoned as soon as they exceed the limit. URLs are never echoed in
+errors or logs. On Node the server resolves the hostname once, requires every DNS
+answer to be public and connects to the validated address with the original
+`Host` header and TLS server name. Workers cannot pin DNS answers, so a public
+hostname whose DNS answer is private is not detected there; this is a residual
+risk of Worker deployments.

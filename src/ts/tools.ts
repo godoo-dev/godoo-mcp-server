@@ -1,9 +1,19 @@
 import type { Domain } from "@godoo-dev/client";
 import MarkdownIt from "markdown-it";
 import { z } from "zod";
-import { deliverArtifact, deliverRecordResult } from "./artifacts.js";
+import {
+  attachmentMaxBytes,
+  deleteUpload,
+  deliverArtifact,
+  deliverRecordResult,
+  prepareUpload,
+  readUpload,
+  requireManagedStorage,
+  sha256Hex,
+} from "./artifacts.js";
 import { audienceAnnotations } from "./audience.js";
 import { PublicError } from "./errors.js";
+import { externalRequest, parseExternalUrl, readBoundedBody } from "./external-url.js";
 import {
   compileDomain,
   discover,
@@ -81,11 +91,70 @@ export function htmlBody(body: string, format: "md" | "html" | "txt"): string {
   return `<p>${escaped.replaceAll("\n", "<br>")}</p>`;
 }
 
-function binary(base64: string): Uint8Array {
-  const decoded = atob(base64);
-  const bytes = new Uint8Array(decoded.length);
-  for (let index = 0; index < decoded.length; index += 1) bytes[index] = decoded.charCodeAt(index);
-  return bytes;
+interface AttachmentMetadata {
+  name?: string | false;
+  mimetype?: string | false;
+  file_size?: number | false;
+  type?: string | false;
+}
+
+/** Read metadata first so oversized content is refused without reading `datas`. */
+async function readAttachment(
+  client: Operation["client"],
+  id: number,
+  maxBytes: number,
+): Promise<{ error: string; id: number } | { content: Uint8Array; metadata: AttachmentMetadata }> {
+  const records = await client.read<AttachmentMetadata>(
+    "ir.attachment",
+    [id],
+    ["name", "mimetype", "file_size", "type"],
+  );
+  if (!records.length) return { error: "attachment_not_found", id };
+  const metadata = records[0];
+  const declared = typeof metadata.file_size === "number" ? metadata.file_size : 0;
+  if (declared > maxBytes) throw attachmentTooLarge(maxBytes);
+  if (metadata.type === "url" && !declared) return { error: "attachment_has_no_content", id };
+  const [record] = await client.read<{ datas?: string | false }>("ir.attachment", [id], ["datas"]);
+  const data = record?.datas;
+  if (!data) return { error: "attachment_has_no_content", id };
+  // Base64 never decodes to more than 3/4 of its length: refuse before decoding.
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  if (Math.floor((data.length * 3) / 4) - padding > maxBytes) throw attachmentTooLarge(maxBytes);
+  const content = fromBase64(data);
+  // file_size may be stale; the decoded bytes are authoritative.
+  if (content.byteLength > maxBytes) throw attachmentTooLarge(maxBytes);
+  if (!content.byteLength) return { error: "attachment_has_no_content", id };
+  return { content, metadata };
+}
+
+type Base64Native = {
+  fromBase64?: (value: string) => Uint8Array;
+};
+
+function fromBase64(value: string): Uint8Array {
+  const native = (Uint8Array as unknown as Base64Native).fromBase64;
+  const compact = value.replace(/\s+/g, "");
+  if (typeof native === "function") return native(compact);
+  if (typeof Buffer === "function") return new Uint8Array(Buffer.from(compact, "base64"));
+  return Uint8Array.from(atob(compact), (character) => character.charCodeAt(0));
+}
+
+function toBase64(bytes: Uint8Array): string {
+  const native = (bytes as unknown as { toBase64?: () => string }).toBase64;
+  if (typeof native === "function") return native.call(bytes);
+  if (typeof Buffer === "function")
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  return btoa(binary);
+}
+
+function attachmentTooLarge(maxBytes: number): PublicError {
+  return new PublicError(
+    `Attachment exceeds the ${maxBytes} byte attachment limit`,
+    "export_failed",
+  );
 }
 
 function recordIds(records: Record<string, unknown>[]): number[] {
@@ -497,58 +566,92 @@ export function registerTools({ register }: Registration): void {
   );
 
   add(
+    "attachments_upload_prepare",
+    { filename: z.string().nullable().optional(), mimetype: z.string().nullable().optional() },
+    async (_args, { runtime }) => prepareUpload(runtime),
+  );
+
+  add(
     "attachments_upload",
     {
       name: z.string(),
-      content_base64: z.string(),
       res_model: z.string(),
-      res_id: z.number().int(),
+      res_id: z.number().int().positive(),
       mimetype: z.string().nullable().optional(),
+      upload_key: z.string().nullable().optional(),
+      source_url: z.string().nullable().optional(),
     },
     async (args, op) => {
+      const { runtime, signal } = op;
+      if ((args.upload_key == null) === (args.source_url == null)) {
+        throw new PublicError(
+          "Supply exactly one of upload_key or source_url",
+          "invalid_arguments",
+        );
+      }
+      const maxBytes = attachmentMaxBytes(runtime);
+      let content: Uint8Array;
+      if (args.upload_key != null) {
+        content = await readUpload(runtime, args.upload_key, maxBytes);
+      } else {
+        const response = await externalRequest(runtime.externalFetch, args.source_url as string, {
+          method: "GET",
+          signal,
+        });
+        content = await readBoundedBody(response, maxBytes, signal);
+      }
+      const sha256 = await sha256Hex(content);
+      const datas = toBase64(content);
       op.markWrite();
-      return {
-        id: await op.client.create("ir.attachment", {
-          name: args.name,
-          datas: args.content_base64,
-          res_model: args.res_model,
-          res_id: args.res_id,
-          mimetype: args.mimetype || "application/octet-stream",
-        }),
-      };
+      const id = await op.client.create("ir.attachment", {
+        name: args.name,
+        datas,
+        res_model: args.res_model,
+        res_id: args.res_id,
+        mimetype: args.mimetype || "application/octet-stream",
+      });
+      if (args.upload_key != null) await deleteUpload(runtime, args.upload_key);
+      return { id, size_bytes: content.byteLength, sha256 };
     },
   );
 
   add(
     "attachments_download",
-    { attachment_id: z.number().int() },
-    async (args, { client, runtime }) => {
-      const records = await client.read<{ datas?: string | false }>(
-        "ir.attachment",
-        [args.attachment_id],
-        ["datas"],
-      );
-      const data = records[0]?.datas;
-      if (!data) return { error: "attachment_has_no_content", id: args.attachment_id };
-      const content = binary(data);
-      if (!content.length) return { error: "attachment_has_no_content", id: args.attachment_id };
-      const metadata = await client.read<{ name?: string | false; mimetype?: string | false }>(
-        "ir.attachment",
-        [args.attachment_id],
-        ["name", "mimetype"],
-      );
-      const name = metadata[0]?.name || "attachment";
-      const mimetype = metadata[0]?.mimetype || "application/octet-stream";
-      const receipt = await deliverArtifact(
-        content,
-        {
-          source: { tool: "attachments_download", model: "ir.attachment" },
-          filename: name,
+    {
+      attachment_id: z.number().int().positive(),
+      upload_url: z.string().nullable().optional(),
+    },
+    async (args, { client, runtime, signal }) => {
+      const id = args.attachment_id;
+      const maxBytes = attachmentMaxBytes(runtime);
+      if (args.upload_url != null) parseExternalUrl(args.upload_url);
+      else requireManagedStorage(runtime);
+      const read = await readAttachment(client, id, maxBytes);
+      if ("error" in read) return read;
+      const { content, metadata } = read;
+      const name = metadata.name || "attachment";
+      const mimetype = metadata.mimetype || "application/octet-stream";
+      const source = { tool: "attachments_download", model: "ir.attachment", id };
+      if (args.upload_url != null) {
+        const response = await externalRequest(runtime.externalFetch, args.upload_url, {
+          method: "PUT",
+          headers: { "Content-Type": mimetype },
+          body: content,
+          signal,
+        });
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          delivery: "external",
+          id,
+          name,
           mimetype,
-        },
-        runtime,
-      );
-      return { ...receipt, id: args.attachment_id, name, mimetype };
+          size_bytes: content.byteLength,
+          sha256: await sha256Hex(content),
+          source,
+        };
+      }
+      const receipt = await deliverArtifact(content, { source, filename: name, mimetype }, runtime);
+      return { ...receipt, id, name, mimetype };
     },
   );
 }

@@ -225,29 +225,76 @@ async def test_attachments(
     artifact_store,
 ) -> None:
     before = await artifact_store.keys()
+    uploads_before = await artifact_store.keys("uploads/v1/")
     record_id = await odoo_harness.client.create(
         "res.partner.category", {"name": "Private attachment"}
     )
-    payload = base64.b64encode(b"MCP attachment roundtrip").decode()
+    content = b"MCP attachment roundtrip"
+    prepared = _value(
+        await _call(
+            odoo_mcp,
+            "attachments_upload_prepare",
+            filename="integration.txt",
+            mimetype="text/plain",
+        )
+    )
+    assert prepared["upload_key"].startswith("uploads/v1/")
+    assert prepared["expires_in_seconds"] == 900
+    await artifact_store.upload(prepared["upload_url"], content, "text/plain")
+    assert set(await artifact_store.keys("uploads/v1/")) - set(uploads_before) == {
+        prepared["upload_key"]
+    }
     uploaded = _value(
         await _call(
             odoo_mcp,
             "attachments_upload",
             name="integration.txt",
-            content_base64=payload,
+            upload_key=prepared["upload_key"],
             res_model="res.partner.category",
             res_id=record_id,
             mimetype="text/plain",
         )
     )
+    assert uploaded["size_bytes"] == len(content)
+    assert uploaded["sha256"] == hashlib.sha256(content).hexdigest()
+    assert set(await artifact_store.keys("uploads/v1/")) == set(uploads_before)
+    stored = await odoo_harness.client.read("ir.attachment", uploaded["id"], ["datas"])
+    assert base64.b64decode(stored[0]["datas"]) == content
+
     downloaded = _value(await _call(odoo_mcp, "attachments_download", attachment_id=uploaded["id"]))
-    content = base64.b64decode(payload)
     assert "content_base64" not in downloaded
+    assert downloaded["delivery"] == "artifact"
+    assert downloaded["source"] == {
+        "tool": "attachments_download",
+        "model": "ir.attachment",
+        "id": uploaded["id"],
+    }
     assert downloaded["size_bytes"] == len(content)
     assert downloaded["sha256"] == hashlib.sha256(content).hexdigest()
     key = f"exports/v1/5400/{downloaded['artifact_id']}.bin"
     assert await artifact_store.download(downloaded["download_url"]) == content
     assert set(await artifact_store.keys()) - set(before) == {key}
+
+    # Caller URLs on private addresses are refused before any transfer, without echoing them.
+    private_put = await _call(
+        odoo_mcp,
+        "attachments_download",
+        attachment_id=uploaded["id"],
+        upload_url=prepared["upload_url"],
+    )
+    assert private_put["isError"] is True
+    assert "X-Amz-Signature" not in private_put["content"][0]["text"]
+    private_get = await _call(
+        odoo_mcp,
+        "attachments_upload",
+        name="never.txt",
+        source_url=downloaded["download_url"],
+        res_model="res.partner.category",
+        res_id=record_id,
+    )
+    assert private_get["isError"] is True
+    assert set(await artifact_store.keys()) - set(before) == {key}
+
     async with odoo_clients(
         username=second_user_credentials[0], password=second_user_credentials[1]
     ) as portal:

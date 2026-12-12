@@ -172,8 +172,9 @@ An unknown tool path raises `ToolError`.
 | `action_list_actions` | `domain=None`, `limit=80` | `actions`, `count` |
 | `action_execute_action` | `action_id` | `result` |
 | `attachments_list` | `domain=None`, `limit=80`, `res_model=None`, `res_id=None` | `attachments`, `count` |
-| `attachments_upload` | `name`, `content_base64`, `res_model`, `res_id`, `mimetype=None` | `id` |
-| `attachments_download` | `attachment_id` | private binary artifact receipt with `id`, `name`, `mimetype`, `size_bytes`, `sha256`, `download_url` and expiry/cleanup metadata; or `error` |
+| `attachments_upload_prepare` | `filename=None`, `mimetype=None` | `upload_url`, `upload_key`, `expires_at`, `expires_in_seconds`, `max_bytes` |
+| `attachments_upload` | `name`, `res_model`, `res_id`, `mimetype=None`, and exactly one of `upload_key` or `source_url` | `id`, `size_bytes`, `sha256` |
+| `attachments_download` | `attachment_id`, `upload_url=None` | private binary artifact receipt with `id`, `name`, `mimetype`, `size_bytes`, `sha256`, `download_url` and expiry/cleanup metadata; with `upload_url`, an external receipt; or `error` |
 | `discovery_list_models` | none | `models` |
 | `discovery_get_fields` | `model`, `attributes=None`, `record_id=None`, `property_field=None`, `parent_id=None` | `model`, `fields`; optional friendly `properties` |
 | `discovery_list_menus` | `domain=None`, `limit=80` | `menus`, `count` |
@@ -204,15 +205,41 @@ behavior, not permission. Authentication, access, validation and connection erro
 are mapped to safe public errors. A write that may have dispatched can return
 "Odoo write outcome is unknown; do not retry automatically". Inspect actual
 Odoo state before deciding to retry. `attachments_download` returns
-`{"error":"attachment_has_no_content","id":...}` when binary data is absent.
-For nonempty attachments it always returns a private artifact receipt in both text
-and `structuredContent`, with the same URL and retention fields as record artifacts.
-There is no inline opt-out: bytes, base64, previews and automatically dereferenced
-resources are excluded. The signed GET returns the original binary with its MIME
-type and an attachment download disposition carrying the filename. The shared
-100 MiB cap, sanitized storage failures and 60 + 30 minute defaults apply. Odoo
-permissions still govern both binary and metadata reads; no stored copy is created
-on access denial. Its annotations account for the temporary storage write.
+`{"error":"attachment_not_found","id":...}` when the attachment does not exist
+and `{"error":"attachment_has_no_content","id":...}` when binary data is absent.
+It reads name, MIME type, size and type first, and refuses attachments above
+`ODOO_ATTACHMENT_MAX_BYTES` before reading their content; decoded bytes are
+checked again in case the stored size is stale.
+Without `upload_url`, nonempty attachments return a private artifact receipt in
+both text and `structuredContent`, with the same URL and retention fields as
+record artifacts and `source.id` set to the attachment. With `upload_url`, the
+server sends the bytes by HTTPS `PUT` with a `Content-Type` header set to the
+attachment MIME type, overwriting the object the URL addresses, and returns
+`delivery="external"`, `id`, `name`, `mimetype`, `size_bytes`, `sha256` and
+`source`. There is no inline opt-out: bytes, base64, previews and automatically
+dereferenced resources are excluded. The signed GET returns the original binary
+with its MIME type and an attachment download disposition carrying the filename.
+Sanitized storage failures and 60 + 30 minute defaults apply. Odoo permissions
+still govern both binary and metadata reads; no stored copy is created on access
+denial. Its annotations mark it destructive because an `upload_url` PUT replaces
+the caller's object.
+
+`attachments_upload` creates an `ir.attachment` from bytes held in object storage.
+Supply exactly one of `upload_key`, from `attachments_upload_prepare` after
+PUTting the bytes to its `upload_url`, or `source_url`, an HTTPS URL the server
+GETs. Bodies above the attachment limit are refused while streaming. A managed
+`upload_key` is deleted after the attachment is created; when creation fails it
+remains until expiry so the call can be retried. Caller objects are never deleted.
+
+Caller-supplied `source_url` and `upload_url` values must be HTTPS without
+credentials. Loopback, private, link-local, CGNAT, unique-local, unspecified,
+`.local`, `.internal` and single-label hosts are refused, including numeric,
+trailing-dot and IPv4-mapped IPv6 spellings. Redirects are never followed, and
+URLs are never included in errors or logs. On Node the server resolves the
+hostname once, requires every answer to be public and connects to the validated
+address while keeping the original `Host` header and TLS server name. Workers
+cannot pin DNS answers; there, a public hostname whose DNS answer is private is
+not detected, which is a residual risk of Worker deployments.
 
 For read-only exploration, confirm `users_whoami`, inspect fields for the chosen
 model, then search with an explicit domain, field list and bound. Example MCP

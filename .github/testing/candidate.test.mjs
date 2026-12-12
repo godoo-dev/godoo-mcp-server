@@ -61,7 +61,12 @@ function fixture(t) {
   writeFileSync(join(staging, "package/dist/node.mjs"), "console.log('node fixture');");
   writeFileSync(join(staging, "package/dist/index.mjs"), "export const fixture = true;");
   writeFileSync(join(staging, "package/dist/quickjs.wasm"), new Uint8Array([0, 97, 115, 109]));
-  for (const name of ["code-node.mjs", "code-node-isolate.mjs", "code-LICENSES.txt"])
+  for (const name of [
+    "index-node.mjs",
+    "code-node.mjs",
+    "code-node-isolate.mjs",
+    "code-LICENSES.txt",
+  ])
     writeFileSync(join(staging, "package/dist", name), "export const fixture = true;");
   writeFileSync(join(staging, "package/dist/quickjs-metering.json"), "{}");
   execFileSync("git", ["init", "-q", "--initial-branch=main"], { cwd: root });
@@ -100,6 +105,7 @@ function fixture(t) {
     bundles: Object.fromEntries(
       [
         "index.mjs",
+        "index-node.mjs",
         "node.mjs",
         "worker.mjs",
         "quickjs.wasm",

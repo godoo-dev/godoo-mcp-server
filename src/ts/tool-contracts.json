@@ -170,24 +170,23 @@
       }
     }
   },
-  "attachments_upload": {
-    "name": "attachments_upload",
-    "title": "Attachments Upload",
-    "description": "Upload a file as an ir.attachment linked to an Odoo record. name: filename for the attachment. content_base64: base64-encoded file content. res_model: Odoo model name of the linked record. res_id: numeric id of the linked record. mimetype: MIME type (default 'application/octet-stream'). Returns the new attachment id.",
+  "attachments_upload_prepare": {
+    "name": "attachments_upload_prepare",
+    "title": "Attachments Upload Prepare",
+    "description": "Issue a short-lived presigned HTTPS PUT URL for staging attachment bytes in the server's private object storage, so file content never passes through MCP. PUT the raw bytes to upload_url before expires_at (no more than max_bytes), then call attachments_upload with upload_key. Callers that already hold an HTTPS object URL can skip this and pass source_url to attachments_upload instead. filename and mimetype are optional hints and are not bound into the URL. Odoo is not modified; abandoned staged objects are deleted after expiry. Requires configured artifact storage.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "name": {
-          "type": "string"
-        },
-        "content_base64": {
-          "type": "string"
-        },
-        "res_model": {
-          "type": "string"
-        },
-        "res_id": {
-          "type": "integer"
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "mimetype": {
           "anyOf": [
@@ -201,15 +200,148 @@
           "default": null
         }
       },
-      "required": ["name", "content_base64", "res_model", "res_id"],
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": true,
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "upload_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "upload_key": {
+          "type": "string",
+          "pattern": "^uploads/v1/[1-9][0-9]*/[0-9a-f]{64}\\.bin$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_in_seconds": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "max_bytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": ["upload_url", "upload_key", "expires_at", "expires_in_seconds", "max_bytes"]
     },
     "annotations": {
-      "readOnlyHint": false
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "fastmcp": {
+        "tags": []
+      }
+    }
+  },
+  "attachments_upload": {
+    "name": "attachments_upload",
+    "title": "Attachments Upload",
+    "description": "Create an ir.attachment linked to an Odoo record from bytes held in object storage; file content is never sent through MCP. Supply exactly one source: upload_key from attachments_upload_prepare (after PUTting the bytes to its upload_url), or source_url, an HTTPS URL the server can GET (for example a presigned S3/R2/GCS URL you already control). source_url must be public HTTPS without credentials; private, loopback, link-local and internal addresses are refused and redirects are not followed. The object may not exceed the configured attachment limit. A managed upload_key is deleted after the attachment is created; on failure it stays until expiry so the call can be retried. name: filename for the attachment. res_model: Odoo model name of the linked record. res_id: numeric id of the linked record. mimetype: MIME type (default 'application/octet-stream'). Returns the new attachment id, byte size and SHA-256.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "res_model": {
+          "type": "string"
+        },
+        "res_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "mimetype": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "upload_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": ["name", "res_model", "res_id"],
+      "type": "object",
+      "oneOf": [
+        {
+          "required": ["upload_key"],
+          "properties": {
+            "upload_key": {
+              "type": "string"
+            },
+            "source_url": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "required": ["source_url"],
+          "properties": {
+            "source_url": {
+              "type": "string"
+            },
+            "upload_key": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["id", "size_bytes", "sha256"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
     },
     "_meta": {
       "fastmcp": {
@@ -220,25 +352,181 @@
   "attachments_download": {
     "name": "attachments_download",
     "title": "Attachments Download",
-    "description": "Download an ir.attachment by id through a private signed URL. Returns filename, MIME type, byte size, SHA-256 and expiry/cleanup metadata; never returns binary content or base64. Requires configured artifact storage. Odoo is only read; delivery creates a temporary stored copy. If the attachment has no binary content (empty datas field), returns an error dict. attachment_id: numeric id of the ir.attachment record.",
+    "description": "Download an ir.attachment by id without returning its content through MCP. By default the bytes are copied to the server's private artifact storage and a short-lived signed download_url is returned with filename, MIME type, byte size, SHA-256 and expiry/cleanup metadata (requires configured artifact storage). With upload_url, the bytes are instead sent by HTTPS PUT, with a Content-Type header set to the attachment MIME type, to that caller-owned URL (for example a presigned S3/R2/GCS PUT URL); this overwrites whatever object the URL addresses. upload_url must be public HTTPS without credentials; private, loopback, link-local and internal addresses are refused and redirects are not followed. Odoo is only read. Attachments above the configured attachment limit are refused before their content is read. Returns an error dict when the attachment does not exist or has no binary content. attachment_id: numeric id of the ir.attachment record.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "attachment_id": {
-          "type": "integer"
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "upload_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": ["attachment_id"],
       "type": "object"
     },
     "outputSchema": {
-      "additionalProperties": true,
-      "type": "object"
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delivery": {
+              "const": "artifact"
+            },
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "download_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expires_in_seconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "retention_seconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "cleanup_grace_seconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "delete_after": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "tool": {
+                  "const": "attachments_download"
+                },
+                "model": {
+                  "const": "ir.attachment"
+                },
+                "id": {
+                  "type": "integer"
+                }
+              },
+              "required": ["tool", "model", "id"]
+            },
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "mimetype": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "delivery",
+            "artifact_id",
+            "download_url",
+            "expires_at",
+            "expires_in_seconds",
+            "size_bytes",
+            "sha256",
+            "retention_seconds",
+            "cleanup_grace_seconds",
+            "delete_after",
+            "source",
+            "id",
+            "name",
+            "mimetype"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delivery": {
+              "const": "external"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "mimetype": {
+              "type": "string"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "tool": {
+                  "const": "attachments_download"
+                },
+                "model": {
+                  "const": "ir.attachment"
+                },
+                "id": {
+                  "type": "integer"
+                }
+              },
+              "required": ["tool", "model", "id"]
+            }
+          },
+          "required": ["delivery", "id", "name", "mimetype", "size_bytes", "sha256", "source"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "enum": ["attachment_not_found", "attachment_has_no_content"]
+            },
+            "id": {
+              "type": "integer"
+            }
+          },
+          "required": ["error", "id"]
+        }
+      ]
     },
     "annotations": {
       "readOnlyHint": false,
-      "destructiveHint": false,
-      "idempotentHint": false
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
     },
     "_meta": {
       "fastmcp": {
