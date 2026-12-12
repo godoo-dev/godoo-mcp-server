@@ -1,5 +1,6 @@
 import { AwsClient } from "aws4fetch";
 import { PublicError } from "./errors.ts";
+import { readBoundedBody, transferSignal } from "./external-url.ts";
 import type { Config, ObjectStore, StoredObject } from "./types.ts";
 
 function failure(message = "Private export storage operation failed"): PublicError {
@@ -165,17 +166,29 @@ function s3Storage(
     signal?.throwIfAborted();
     return check(await fetchImpl(signed));
   };
+  const presign = async (
+    method: "GET" | "PUT",
+    key: string,
+    expiresInSeconds: number,
+    signal?: AbortSignal,
+  ): Promise<string> => {
+    signal?.throwIfAborted();
+    const target = url(key);
+    target.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
+    const signed = await (await client(signal)).sign(target, {
+      method,
+      aws: { signQuery: true },
+    });
+    signal?.throwIfAborted();
+    return signed.url;
+  };
   return {
-    async sign(key, expiresInSeconds, signal) {
-      signal?.throwIfAborted();
-      const target = url(key);
-      target.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
-      const signed = await (await client(signal)).sign(target, {
-        method: "GET",
-        aws: { signQuery: true },
-      });
-      signal?.throwIfAborted();
-      return signed.url;
+    sign: (key, expiresInSeconds, signal) => presign("GET", key, expiresInSeconds, signal),
+    signUpload: (key, expiresInSeconds, signal) => presign("PUT", key, expiresInSeconds, signal),
+    async get(key, maxBytes, signal) {
+      const transfer = transferSignal(signal);
+      const response = await request(url(key), { method: "GET" }, transfer.signal);
+      return readBoundedBody(response, maxBytes, signal, transfer.controller);
     },
     async put(key, content, metadata, signal) {
       const response = await request(
@@ -333,30 +346,46 @@ function gcsStorage(config: Config, fetchImpl: typeof fetch): ObjectStore {
     signal?.throwIfAborted();
     return check(await fetchImpl(target, { ...init, headers, signal }));
   };
+  const presign = async (
+    method: "GET" | "PUT",
+    key: string,
+    expiresInSeconds: number,
+    signal?: AbortSignal,
+  ): Promise<string> => {
+    signal?.throwIfAborted();
+    const timestamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const scope = `${timestamp.slice(0, 8)}/auto/storage/goog4_request`;
+    const pairs = [
+      ["X-Goog-Algorithm", "GOOG4-RSA-SHA256"],
+      ["X-Goog-Credential", `${email}/${scope}`],
+      ["X-Goog-Date", timestamp],
+      ["X-Goog-Expires", String(expiresInSeconds)],
+      ["X-Goog-SignedHeaders", "host"],
+    ];
+    const query = pairs
+      .map(([key, value]) => `${encode(key)}=${encode(value)}`)
+      .sort()
+      .join("&");
+    const canonicalPath = `/${encode(bucket)}/${path(key)}`;
+    const canonical = `${method}\n${canonicalPath}\n${query}\nhost:storage.googleapis.com\n\nhost\nUNSIGNED-PAYLOAD`;
+    const signature = await rsaSign(
+      `GOOG4-RSA-SHA256\n${timestamp}\n${scope}\n${await sha256(canonical)}`,
+    );
+    signal?.throwIfAborted();
+    const hex = Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return `https://storage.googleapis.com${canonicalPath}?${query}&X-Goog-Signature=${hex}`;
+  };
   return {
-    async sign(key, expiresInSeconds, signal) {
-      signal?.throwIfAborted();
-      const timestamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
-      const scope = `${timestamp.slice(0, 8)}/auto/storage/goog4_request`;
-      const pairs = [
-        ["X-Goog-Algorithm", "GOOG4-RSA-SHA256"],
-        ["X-Goog-Credential", `${email}/${scope}`],
-        ["X-Goog-Date", timestamp],
-        ["X-Goog-Expires", String(expiresInSeconds)],
-        ["X-Goog-SignedHeaders", "host"],
-      ];
-      const query = pairs
-        .map(([key, value]) => `${encode(key)}=${encode(value)}`)
-        .sort()
-        .join("&");
-      const canonicalPath = `/${encode(bucket)}/${path(key)}`;
-      const canonical = `GET\n${canonicalPath}\n${query}\nhost:storage.googleapis.com\n\nhost\nUNSIGNED-PAYLOAD`;
-      const signature = await rsaSign(
-        `GOOG4-RSA-SHA256\n${timestamp}\n${scope}\n${await sha256(canonical)}`,
+    sign: (key, expiresInSeconds, signal) => presign("GET", key, expiresInSeconds, signal),
+    signUpload: (key, expiresInSeconds, signal) => presign("PUT", key, expiresInSeconds, signal),
+    async get(key, maxBytes, signal) {
+      const transfer = transferSignal(signal);
+      const response = await request(
+        `${api}/${encode(key)}?alt=media`,
+        { method: "GET" },
+        transfer.signal,
       );
-      signal?.throwIfAborted();
-      const hex = Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      return `https://storage.googleapis.com${canonicalPath}?${query}&X-Goog-Signature=${hex}`;
+      return readBoundedBody(response, maxBytes, signal, transfer.controller);
     },
     async put(key, content, metadata, signal) {
       const start = new URL(
@@ -463,6 +492,7 @@ export interface R2BucketLike {
     },
   ): Promise<unknown>;
   head(key: string): Promise<{ key: string; uploaded: Date } | null>;
+  get(key: string): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
   list(options: { prefix: string; cursor?: string }): Promise<{
     objects: { key: string; uploaded: Date }[];
     truncated: boolean;
@@ -473,18 +503,45 @@ export interface R2BucketLike {
 
 export function createR2Storage(
   bucket: R2BucketLike,
-  signer: Pick<ObjectStore, "sign"> | ObjectStore["sign"],
+  signer: Pick<ObjectStore, "sign" | "signUpload"> | ObjectStore["sign"],
 ): ObjectStore {
+  const signed = async (
+    operation: ObjectStore["sign"] | undefined,
+    key: string,
+    expires: number,
+    signal?: AbortSignal,
+  ): Promise<string> => {
+    signal?.throwIfAborted();
+    if (!operation) throw failure();
+    const result = await operation(key, expires, signal);
+    signal?.throwIfAborted();
+    return result;
+  };
   return {
-    async sign(key, expires, signal) {
-      signal?.throwIfAborted();
-      const result = await (typeof signer === "function" ? signer : signer.sign.bind(signer))(
+    sign: (key, expires, signal) =>
+      signed(
+        typeof signer === "function" ? signer : signer.sign.bind(signer),
         key,
         expires,
         signal,
-      );
+      ),
+    // A bare GET signer cannot authorize uploads; the Worker passes a full S3 signer.
+    signUpload: (key, expires, signal) =>
+      signed(
+        typeof signer === "function" ? undefined : signer.signUpload.bind(signer),
+        key,
+        expires,
+        signal,
+      ),
+    async get(key, maxBytes, signal) {
       signal?.throwIfAborted();
-      return result;
+      const object = await bucket.get(key);
+      if (!object) throw missing();
+      return readBoundedBody(
+        new Response(object.body, { headers: { "Content-Length": String(object.size) } }),
+        maxBytes,
+        signal,
+      );
     },
     async put(key, content, metadata, signal) {
       signal?.throwIfAborted();

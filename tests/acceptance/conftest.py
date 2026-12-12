@@ -459,12 +459,20 @@ class ArtifactStore:
         assert response.status_code == 200, response.text
         return response.content
 
-    async def keys(self):
+    async def upload(self, url, content, content_type="application/octet-stream"):
+        """PUT bytes to a presigned upload URL as an external caller would."""
+        async with AsyncClient(verify=self.tls) as client:
+            response = await client.put(
+                url, content=content, headers={"Content-Type": content_type}
+            )
+        assert response.status_code == 200, response.text
+
+    async def keys(self, prefix="exports/v1/"):
         """Independently sign S3 list requests, checking actual Miniflare objects."""
         result, cursor = [], None
         async with AsyncClient(verify=self.tls) as client:
             while True:
-                query = {"list-type": "2", "prefix": "exports/v1/"}
+                query = {"list-type": "2", "prefix": prefix}
                 if cursor is not None:
                     query["continuation-token"] = cursor
                 url = f"{self.endpoint}/private-exports?{urlencode(query)}"

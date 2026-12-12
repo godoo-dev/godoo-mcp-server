@@ -4,6 +4,8 @@ import {
   deliverArtifact,
   deliverRecordResult,
   MAX_ARTIFACT_BYTES,
+  prepareUpload,
+  readUpload,
 } from "../../src/ts/artifacts.ts";
 import type { ObjectStore, Runtime, StoredObject } from "../../src/ts/types.ts";
 
@@ -19,6 +21,12 @@ function fixture() {
     sign: vi.fn(async (key, ttl) => {
       events.push("sign");
       return `https://private.test/${key}?ttl=${ttl}`;
+    }),
+    signUpload: vi.fn(async (key, ttl) => `https://private.test/${key}?put&ttl=${ttl}`),
+    get: vi.fn(async (key) => {
+      const object = objects.get(key);
+      if (!object) throw Object.assign(new Error("missing"), { name: "NotFoundError" });
+      return object.content;
     }),
     put: vi.fn(async (key, content, metadata) => {
       events.push("put");
@@ -275,5 +283,62 @@ describe("cleanup", () => {
     runtime.now = () => new Date(START.getTime() + 60000);
     expect(await cleanupExpired(runtime)).toBe(1);
     expect(runtime.log).toHaveBeenCalledExactlyOnceWith({ event: "export_object_cleanup_failed" });
+  });
+
+  it("sweeps expired staged uploads with their own persisted deadlines", async () => {
+    const { runtime, objects } = fixture();
+    const upload = (duration: string, name = "c".repeat(64)) =>
+      `uploads/v1/${duration}/${name}.bin`;
+    for (const name of [
+      upload("60"),
+      upload("2700", "d".repeat(64)),
+      upload("60", "e".repeat(32)),
+      `uploads/v1/60/${"f".repeat(64)}.json`,
+    ]) {
+      objects.set(name, { content: new Uint8Array(), metadata: {}, lastModified: START });
+    }
+    runtime.now = () => new Date(START.getTime() + 60000);
+    expect(await cleanupExpired(runtime)).toBe(1);
+    expect(objects.has(upload("60"))).toBe(false);
+    expect(objects.has(upload("2700", "d".repeat(64)))).toBe(true);
+    expect(objects.size).toBe(3);
+  });
+});
+
+describe("managed uploads", () => {
+  it("issues upload capabilities with a retention covering TTL plus grace", async () => {
+    const { runtime, store } = fixture();
+    runtime.config = {
+      ODOO_UPLOAD_URL_TTL_MINUTES: "5",
+      ODOO_EXPORT_CLEANUP_GRACE_MINUTES: "10",
+      ODOO_ATTACHMENT_MAX_BYTES: "2048",
+    };
+    const receipt = await prepareUpload(runtime);
+    expect(receipt).toMatchObject({
+      upload_key: expect.stringMatching(/^uploads\/v1\/900\/[0-9a-f]{64}\.bin$/),
+      expires_in_seconds: 300,
+      expires_at: "2026-11-02T12:05:00.000Z",
+      max_bytes: 2048,
+    });
+    expect(store.put).not.toHaveBeenCalled();
+    vi.mocked(store.signUpload).mockResolvedValueOnce("http://insecure.test/upload");
+    await expect(prepareUpload(runtime)).rejects.toMatchObject({ category: "export_failed" });
+    vi.mocked(store.signUpload).mockRejectedValueOnce(new Error("private signer detail"));
+    await expect(prepareUpload(runtime)).rejects.toThrow("Private upload URL could not be issued");
+  });
+
+  it("maps storage read failures without provider detail", async () => {
+    const { runtime, store } = fixture();
+    const key = `uploads/v1/60/${"a".repeat(64)}.bin`;
+    await expect(readUpload(runtime, key, 10)).rejects.toMatchObject({
+      category: "upload_not_found",
+    });
+    vi.mocked(store.get).mockRejectedValueOnce(new Error("private provider detail"));
+    await expect(readUpload(runtime, key, 10)).rejects.toThrow(
+      "Private upload storage read failed",
+    );
+    await expect(readUpload({ config: {} }, key, 10)).rejects.toMatchObject({
+      category: "export_failed",
+    });
   });
 });

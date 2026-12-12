@@ -4,7 +4,7 @@ Operational MCP access to Odoo through record, discovery, chatter, activity,
 action, attachment, general model-method and user tools, native sandboxed client/introspection Code Mode, plus bundled workflow
 guidance. The TypeScript server uses `@godoo-dev/client` and each caller's Odoo permissions.
 
-This is the operational Odoo MCP. `godoo-proxy` owns the broader commercial OAuth/SSO gateway.
+This is the operational Odoo MCP. The commercial OAuth/SSO gateway is a separate product.
 The public [organization overview](https://github.com/godoo-dev/.github/blob/main/profile/README.md)
 describes the product family. This repository owns its source, documentation and
 [GitHub work](https://github.com/godoo-dev/godoo-mcp-server/issues); see
@@ -64,7 +64,8 @@ Workers can detect a disconnected quiet SSE caller on the next heartbeat
 
 The `EXPORTS` R2 binding handles native object operations. Download URLs still
 need `ODOO_EXPORT_BUCKET`, `ODOO_EXPORT_ENDPOINT`, `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY`: an R2 binding alone cannot issue external signed URLs.
+`AWS_SECRET_ACCESS_KEY`: an R2 binding alone cannot issue external signed URLs,
+including the PUT URLs from `attachments_upload_prepare`.
 Workers accepts string configuration through its bindings; use
 `GOOGLE_SERVICE_ACCOUNT_KEY` rather than a mounted file for GCS. Node additionally
 supports the AWS default credential provider chain and mounted GCS key files.
@@ -122,9 +123,22 @@ The server does not load a `.env` file automatically.
 result exceeds `max_return_bytes` (default **500 UTF-8 JSON bytes**). Use `0` to
 always request a URL, or `null` to return the full result inline. Small inline
 results need no storage; an oversized result without working storage fails safely.
-`attachments_download` always uses this storage for nonempty attachments, returning
-a signed URL and file metadata instead of inline base64. It uses the same timing
-settings and fails safely when storage is unavailable.
+Attachment bytes never pass through MCP. `attachments_download` uses this storage
+for nonempty attachments, returning a signed URL and file metadata, unless the
+caller supplies its own `upload_url`. `attachments_upload_prepare` issues a
+short-lived presigned PUT URL for staging an upload; `attachments_upload` then
+takes its `upload_key`, or a caller-owned `source_url`. See
+[attachment transfers](docs/exports.md#attachment-transfers).
+
+`ODOO_ATTACHMENT_MAX_BYTES` bounds attachment transfers (default 100 MiB on Node,
+25 MiB on Workers, never above 100 MiB). `ODOO_UPLOAD_URL_TTL_MINUTES` sets the
+upload URL lifetime (default 15, range 1–60).
+
+Caller-supplied URLs must be public HTTPS without credentials; private, loopback,
+link-local and internal addresses are refused and redirects are not followed.
+Node pins each connection to a validated DNS answer. Workers cannot pin DNS, so
+on Workers a public hostname whose DNS points at a private address is a residual
+risk; deploy where such addresses are unreachable or keep to managed staging.
 
 For **Cloudflare R2** storage:
 

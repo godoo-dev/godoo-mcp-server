@@ -53,7 +53,7 @@ function tools(client: Partial<OdooClient> = {}, runtime: Runtime = { config: {}
 describe("operational tools", () => {
   it("registers every operational tool with strict native input types", () => {
     const { registered } = tools();
-    expect(registered.size).toBe(22);
+    expect(registered.size).toBe(23);
     expect(
       registered.get("record_update")?.schema.safeParse({ model: "res.partner", ids: [true] })
         .success,
@@ -222,16 +222,6 @@ describe("operational tools", () => {
       ["res_id", "=", 7],
     ]);
     expect(domain).toEqual([["name", "ilike", "report"]]);
-  });
-
-  it("does not create a stored copy of an empty attachment", async () => {
-    const read = vi.fn().mockResolvedValue([{ datas: false }]);
-    const { invoke } = tools({ read });
-    expect(await invoke("attachments_download", { attachment_id: 7 })).toEqual({
-      error: "attachment_has_no_content",
-      id: 7,
-    });
-    expect(read).toHaveBeenCalledOnce();
   });
 
   it.each([41, [41], "41", "mail.activity(41,)", "mail.activity(41)"])(

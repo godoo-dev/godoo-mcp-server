@@ -47,7 +47,9 @@ Odoo notification behavior.
 
 Only attach existing `ir.attachment` IDs intended for this record/audience. Uploads
 use `attachments_upload` and create data; do not upload or redistribute files merely
-because they are available. Do not append a message to an unrelated field update.
+because they are available. File bytes never travel through MCP: stage them with
+`attachments_upload_prepare` and pass its `upload_key`, or pass an HTTPS
+`source_url` the server can fetch. Do not append a message to an unrelated field update.
 
 ## Internal notes and side effects
 

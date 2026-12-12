@@ -13,7 +13,12 @@ export interface StoredObject {
   lastModified: Date;
 }
 export interface ObjectStore {
+  /** Presign a GET download capability. */
   sign(key: string, expiresInSeconds: number, signal?: AbortSignal): Promise<string>;
+  /** Presign a PUT upload capability. */
+  signUpload(key: string, expiresInSeconds: number, signal?: AbortSignal): Promise<string>;
+  /** Read an object, refusing it once it exceeds maxBytes. */
+  get(key: string, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array>;
   put(
     key: string,
     content: Uint8Array,
@@ -35,6 +40,10 @@ export interface Runtime {
   storage?: ObjectStore;
   log?: (event: Record<string, unknown>) => void;
   fetch?: typeof fetch;
+  /** Transport for caller-supplied object URLs; Node pins validated DNS answers. */
+  externalFetch?: import("./external-url.js").ExternalFetch;
+  /** Platform default for ODOO_ATTACHMENT_MAX_BYTES. */
+  attachmentMaxBytesDefault?: number;
   now?: () => Date;
   signal?: AbortSignal;
 }

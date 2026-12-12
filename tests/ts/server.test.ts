@@ -204,6 +204,8 @@ describe("public MCP contract", () => {
       let cleanupSignal: AbortSignal | undefined;
       const store: ObjectStore = {
         sign: async () => "https://private.test/owned-export",
+        signUpload: async () => "https://private.test/owned-export",
+        get: async () => new Uint8Array(),
         async put(key, _content, _metadata, signal) {
           uploadSignal = signal;
           start?.();

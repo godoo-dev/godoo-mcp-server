@@ -16,7 +16,13 @@
     "godoo-mcp-server": "dist/node.mjs"
   },
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "workerd": "./dist/index.mjs",
+      "worker": "./dist/index.mjs",
+      "browser": "./dist/index.mjs",
+      "node": "./dist/index-node.mjs",
+      "default": "./dist/index.mjs"
+    },
     "./worker": "./dist/worker.mjs",
     "./code-node": "./dist/code-node.mjs"
   },

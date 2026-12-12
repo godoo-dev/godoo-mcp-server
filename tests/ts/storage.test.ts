@@ -26,32 +26,35 @@ function required<T>(value: T | null | undefined): T {
   return value;
 }
 
+/** Independent HMAC-SHA256 SigV4 query-signature check (does not use aws4fetch). */
+function verifySigV4(value: string, method: "GET" | "PUT" = "GET"): boolean {
+  const url = new URL(value);
+  const signature = url.searchParams.get("X-Amz-Signature");
+  const timestamp = required(url.searchParams.get("X-Amz-Date"));
+  const credential = required(url.searchParams.get("X-Amz-Credential")).split("/");
+  url.searchParams.delete("X-Amz-Signature");
+  const encode = (text: string): string =>
+    encodeURIComponent(text).replace(
+      /[!'()*]/g,
+      (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  const query = [...url.searchParams]
+    .map(([name, item]) => `${encode(name)}=${encode(item)}`)
+    .sort()
+    .join("&");
+  const canonical = `${method}\n${url.pathname}\n${query}\nhost:${url.host}\n\nhost\nUNSIGNED-PAYLOAD`;
+  let signingKey = Buffer.from(`AWS4${CONFIG.AWS_SECRET_ACCESS_KEY}`);
+  for (const part of credential.slice(1))
+    signingKey = createHmac("sha256", signingKey).update(part).digest();
+  const message = `AWS4-HMAC-SHA256\n${timestamp}\n${credential.slice(1).join("/")}\n${createHash("sha256").update(canonical).digest("hex")}`;
+  return createHmac("sha256", signingKey).update(message).digest("hex") === signature;
+}
+
 describe("S3 and R2 fetch storage", () => {
   it("independently verifies SigV4 links and detects a tampered object key or expiry", async () => {
     const store = createStorage(CONFIG);
     const signed = await store.sign(key, 3600);
-    const verify = (value: string): boolean => {
-      const url = new URL(value);
-      const signature = url.searchParams.get("X-Amz-Signature");
-      const timestamp = required(url.searchParams.get("X-Amz-Date"));
-      const credential = required(url.searchParams.get("X-Amz-Credential")).split("/");
-      url.searchParams.delete("X-Amz-Signature");
-      const encode = (text: string): string =>
-        encodeURIComponent(text).replace(
-          /[!'()*]/g,
-          (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-        );
-      const query = [...url.searchParams]
-        .map(([name, value]) => `${encode(name)}=${encode(value)}`)
-        .sort()
-        .join("&");
-      const canonical = `GET\n${url.pathname}\n${query}\nhost:${url.host}\n\nhost\nUNSIGNED-PAYLOAD`;
-      let signingKey = Buffer.from(`AWS4${CONFIG.AWS_SECRET_ACCESS_KEY}`);
-      for (const part of credential.slice(1))
-        signingKey = createHmac("sha256", signingKey).update(part).digest();
-      const message = `AWS4-HMAC-SHA256\n${timestamp}\n${credential.slice(1).join("/")}\n${createHash("sha256").update(canonical).digest("hex")}`;
-      return createHmac("sha256", signingKey).update(message).digest("hex") === signature;
-    };
+    const verify = (value: string) => verifySigV4(value, "GET");
     expect(verify(signed)).toBe(true);
     const tampered = new URL(signed);
     tampered.searchParams.set("X-Amz-Expires", "604800");
@@ -125,6 +128,44 @@ describe("S3 and R2 fetch storage", () => {
     expect(url.hostname).toBe("s3.eu-west-1.amazonaws.com");
     expect(url.searchParams.get("X-Amz-Credential")).toContain("/eu-west-1/s3/");
     expect(url.href).not.toContain("test-secret");
+  });
+
+  it("presigns uploads as PUT so a GET signature cannot be replayed for writes", async () => {
+    const store = createStorage(CONFIG);
+    const upload = `uploads/v1/1800/${"c".repeat(64)}.bin`;
+    const signed = new URL(await store.signUpload(upload, 900));
+    expect(signed.pathname).toBe(`/private-exports/${upload}`);
+    expect(signed.searchParams.get("X-Amz-Expires")).toBe("900");
+    expect(verifySigV4(signed.href, "PUT")).toBe(true);
+    expect(verifySigV4(signed.href, "GET")).toBe(false);
+  });
+
+  it("independently verifies S3 PUT upload signatures", async () => {
+    const store = createStorage({
+      ...CONFIG,
+      ODOO_EXPORT_PROVIDER: "s3",
+      ODOO_EXPORT_ENDPOINT: undefined,
+      AWS_REGION: "eu-west-1",
+    });
+    const signed = await store.signUpload(`uploads/v1/1800/${"d".repeat(64)}.bin`, 900);
+    expect(verifySigV4(signed, "PUT")).toBe(true);
+    expect(verifySigV4(signed, "GET")).toBe(false);
+  });
+
+  it("reads objects with a byte bound and maps missing objects", async () => {
+    const requests: Request[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      const request = input as Request;
+      requests.push(request);
+      if (request.url.endsWith("missing")) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array([1, 2, 3, 4]));
+    };
+    const store = createStorage(CONFIG, fetchImpl);
+    expect(await store.get(key, 4)).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(requests[0].method).toBe("GET");
+    expect(requests[0].headers.get("Authorization")).toMatch(/^AWS4-HMAC-SHA256 /);
+    await expect(store.get(key, 3)).rejects.toMatchObject({ category: "attachment_too_large" });
+    await expect(store.get("missing", 3)).rejects.toMatchObject({ name: "NotFoundError" });
   });
 
   it("uploads exact bytes with private download metadata and gets provider timestamp", async () => {
@@ -286,12 +327,42 @@ describe("native R2 binding", () => {
       expect((await collect(store.list("exports/v1/"))).map((item) => item.key)).toEqual([key]);
       expect(await store.sign(key, 60)).toBe(`https://private.test/${key}?ttl=60`);
       expect(signer).toHaveBeenCalledExactlyOnceWith(key, 60, undefined);
+      expect(await store.get(key, 3)).toEqual(bytes);
+      await expect(store.get(key, 2)).rejects.toMatchObject({ category: "attachment_too_large" });
+      await expect(store.get("missing", 2)).rejects.toMatchObject({ name: "NotFoundError" });
+      await expect(store.signUpload(key, 60)).rejects.toThrow(
+        "Private export storage operation failed",
+      );
+      const full = createR2Storage(bucket as unknown as R2BucketLike, {
+        sign: signer,
+        signUpload: async (objectKey, ttl) => `https://private.test/${objectKey}?put=${ttl}`,
+      });
+      expect(await full.signUpload(key, 60)).toBe(`https://private.test/${key}?put=60`);
       await store.delete(key);
       expect(await bucket.head(key)).toBeNull();
       await expect(store.head(key)).rejects.toMatchObject({ name: "NotFoundError" });
     } finally {
       await mf.dispose();
     }
+  });
+
+  it("cancels the active R2 reader as soon as the caller aborts", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull: () => new Promise<void>(() => undefined),
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const bucket = { get: async () => ({ size: 4, body }) } as unknown as R2BucketLike;
+    const store = createR2Storage(bucket, async () => "https://private.test/x");
+    const controller = new AbortController();
+    const pending = store.get(key, 10, controller.signal);
+    const outcome = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort();
+    await outcome;
+    expect(cancelled).toBe(true);
   });
 
   it("paginates native listings", async () => {
@@ -423,6 +494,49 @@ describe("GCS service account storage", () => {
       ),
     ).toBe(true);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("signs PUT upload URLs distinctly from GET downloads", async () => {
+    const { store, pair } = await gcsFixture(vi.fn<typeof fetch>());
+    const url = new URL(await store.signUpload(key, 900));
+    const signature = required(url.searchParams.get("X-Goog-Signature"));
+    const timestamp = required(url.searchParams.get("X-Goog-Date"));
+    const credential = required(url.searchParams.get("X-Goog-Credential"));
+    url.searchParams.delete("X-Goog-Signature");
+    const query = [...url.searchParams]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
+      .join("&");
+    const verify = async (method: string) => {
+      const canonical = `${method}\n${url.pathname}\n${query}\nhost:storage.googleapis.com\n\nhost\nUNSIGNED-PAYLOAD`;
+      const digest = hex(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical))),
+      );
+      const signed = `GOOG4-RSA-SHA256\n${timestamp}\n${credential.slice(credential.indexOf("/") + 1)}\n${digest}`;
+      return crypto.subtle.verify(
+        "RSASSA-PKCS1-v1_5",
+        pair.publicKey,
+        Uint8Array.from(required(signature.match(/../g)), (byte) => Number.parseInt(byte, 16)),
+        new TextEncoder().encode(signed),
+      );
+    };
+    expect(await verify("PUT")).toBe(true);
+    expect(await verify("GET")).toBe(false);
+  });
+
+  it("reads media with a byte bound", async () => {
+    const urls: URL[] = [];
+    const { store } = await gcsFixture(async (input) => {
+      const url = new URL(String(input));
+      if (url.hostname === "oauth2.googleapis.com")
+        return Response.json({ access_token: "token", expires_in: 3600 });
+      urls.push(url);
+      return new Response(new Uint8Array([9, 8, 7]));
+    });
+    expect(await store.get(key, 3)).toEqual(new Uint8Array([9, 8, 7]));
+    expect(urls[0].searchParams.get("alt")).toBe("media");
+    expect(urls[0].pathname).toBe(`/storage/v1/b/private-exports/o/${encodeURIComponent(key)}`);
+    await expect(store.get(key, 2)).rejects.toMatchObject({ category: "attachment_too_large" });
   });
 
   it("uses service-account OAuth, resumable upload metadata and provider timestamps", async () => {

@@ -22,6 +22,7 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const SUITES = ["source", "installed", "image"];
 const BUNDLES = [
   "index.mjs",
+  "index-node.mjs",
   "node.mjs",
   "worker.mjs",
   "quickjs.wasm",

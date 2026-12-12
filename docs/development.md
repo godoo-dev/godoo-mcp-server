@@ -110,7 +110,7 @@ Repository maintenance skills are not served to consumers.
 
 `package.json` defines `@godoo-dev/mcp-server`, the `godoo-mcp-server` CLI and
 portable core/Worker exports. `.github/build/build.mjs` bundles runtime dependencies into
-`dist/index.mjs`, `dist/node.mjs` and `dist/worker.mjs`; installation needs no runtime
+`dist/index.mjs`, `dist/index-node.mjs`, `dist/node.mjs` and `dist/worker.mjs`; installation needs no runtime
 package resolution. The Node bundle includes its AWS credential provider chain.
 The Worker bundle uses native Web APIs and the `enable_request_signal`
 compatibility flag. A quiet native SSE connection may report peer disconnection

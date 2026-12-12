@@ -4,6 +4,7 @@ import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { cleanupExpired } from "./artifacts.js";
 import { createNodeCodeExecutor } from "./code-node.js";
+import { createPinnedFetch } from "./external-node.js";
 import { enqueueMetadataRefresh, startMetadataJobs } from "./metadata-jobs.js";
 import { createHandler, version } from "./server.js";
 import { createStorage } from "./storage.js";
@@ -31,6 +32,7 @@ if (process.argv.includes("--version")) {
   const runtime: Runtime = {
     config,
     executeCode: createNodeCodeExecutor(),
+    externalFetch: createPinnedFetch(),
     log: (event) => console.log(JSON.stringify(event)),
   };
   if (config.ODOO_EXPORT_PROVIDER) {
