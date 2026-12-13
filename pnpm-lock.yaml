@@ -18,14 +18,14 @@ importers:
         specifier: 5.20261115.1
         version: 5.20261115.1
       '@godoo-dev/client':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.10.0
+        version: 0.10.0
       '@godoo-dev/introspection':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.1
+        version: 0.3.1
       '@godoo-dev/testcontainers':
-        specifier: 1.0.1
-        version: 1.0.1(@godoo-dev/client@0.9.0)
+        specifier: 1.1.0
+        version: 1.1.0(@godoo-dev/client@0.10.0)
       '@jitl/quickjs-ffi-types':
         specifier: 0.32.0
         version: 0.32.0
@@ -482,17 +482,17 @@ packages:
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
 
-  '@godoo-dev/client@0.9.0':
-    resolution: {integrity: sha512-Z/5Ybo4U42IFSFLfmewFc6MNnEXCq8netMe3wjJteYG1vvaMwzp1LOSmd1EiZ0OAjO8CwoMA/VNZBJV3364Llw==}
+  '@godoo-dev/client@0.10.0':
+    resolution: {integrity: sha512-o4ih1YNPaCPXdkaYgz3Z6DAvgB4PgE2/d8RwvljNZs6NHVe5P3IwWPeKfcsl1whrEQsJP1HxgONw4lEWItBxjw==}
 
-  '@godoo-dev/introspection@0.3.0':
-    resolution: {integrity: sha512-GRpJj3bN0w4r1Na1FEW0R+Rk/k5ZzSylE3rkcH/Hc/0PFiy9weNqZUjXKGvdfkvNgdwBBDva0OLlpRNO5WmLhw==}
+  '@godoo-dev/introspection@0.3.1':
+    resolution: {integrity: sha512-jms6BhHP9a9ccYEV+dm2UtRgSJiBjZm6KdNi8l6qC4Oc36Y3mG6in6guQ/K16bcg/mWLWTi3kp1BchEEGa1H/g==}
     hasBin: true
 
-  '@godoo-dev/testcontainers@1.0.1':
-    resolution: {integrity: sha512-iZiJmNucMPCWyVXlEXDu+Oiymv27isEqUyZPZ0gojW9XR+RZ5TM607lKVLHNSetQxmQkrjR0aaUQeeAH1GKNqQ==}
+  '@godoo-dev/testcontainers@1.1.0':
+    resolution: {integrity: sha512-UM6qCCvJfQJmNk+YKMXk1fw517r05qih58x2VPnyJaeeA0VEtIEvLngndAIm4PLZaRxFvMGTRtvpt2pjRDSGmw==}
     peerDependencies:
-      '@godoo-dev/client': 0.9.0
+      '@godoo-dev/client': 0.10.0
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -2489,22 +2489,22 @@ snapshots:
 
   '@fastify/busboy@2.1.1': {}
 
-  '@godoo-dev/client@0.9.0':
+  '@godoo-dev/client@0.10.0':
     dependencies:
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
-  '@godoo-dev/introspection@0.3.0':
+  '@godoo-dev/introspection@0.3.1':
     dependencies:
-      '@godoo-dev/client': 0.9.0
+      '@godoo-dev/client': 0.10.0
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
-  '@godoo-dev/testcontainers@1.0.1(@godoo-dev/client@0.9.0)':
+  '@godoo-dev/testcontainers@1.1.0(@godoo-dev/client@0.10.0)':
     dependencies:
-      '@godoo-dev/client': 0.9.0
+      '@godoo-dev/client': 0.10.0
       '@testcontainers/postgresql': 10.28.0
       debug: 4.4.3
       dockerode: 4.0.12

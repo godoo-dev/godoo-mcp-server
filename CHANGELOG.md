@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Record links in `web_url` / `web_urls` now come from `@godoo-dev/client`'s
+  `formatRecordUrl` (`/mail/view?model=…&res_id=…`) instead of the hand-rolled
+  `/web#model=…&id=…` helper, which is removed. Records whose model or ID cannot
+  form a valid link are omitted rather than failing the call.
+- Adopt `@godoo-dev/client` 0.10.0, `@godoo-dev/introspection` 0.3.1 and
+  `@godoo-dev/testcontainers` 1.1.0.
 - **Breaking:** `attachments_upload` no longer accepts `content_base64`; file
   bytes never pass through MCP. Supply exactly one of `upload_key` (from
   `attachments_upload_prepare`) or `source_url`, a caller-owned HTTPS URL the

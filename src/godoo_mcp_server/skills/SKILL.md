@@ -85,6 +85,6 @@ successful updates return
 `web_urls`, and creates return `web_url`; deletes have no link. Odoo field values
 are unchanged outside the explicit `properties.` projection of friendly names and
 choices. This tool currently generates links from the configured base URL using
-`/web#model=…&id=…`. Treat that as the tool's output convention, not a stable
+`/mail/view?model=…&res_id=…`. Treat that as the tool's output convention, not a stable
 backend route or a promise of redirection on every Odoo version.
 Browser access and a model's form availability are separate; no portal token is minted.
