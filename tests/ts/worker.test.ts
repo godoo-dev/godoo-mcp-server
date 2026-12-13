@@ -505,7 +505,7 @@ describe("built native Cloudflare Worker", () => {
     expect(JSON.parse(new TextDecoder().decode(bytes))).toEqual({
       records: [{ id: 7, name: "Native R2 résumé" }],
       count: 1,
-      web_urls: { "7": `${upstreamUrl}/web#model=res.partner&id=7` },
+      web_urls: { "7": `${upstreamUrl}/mail/view?model=res.partner&res_id=7` },
     });
     expect(stored?.httpMetadata?.contentType).toBe("application/json");
     expect(stored?.httpMetadata?.cacheControl).toBe("no-store");

@@ -8,7 +8,7 @@ import { PublicError } from "../../src/ts/errors.js";
 import {
   htmlBody,
   publicOdooUrl,
-  recordWebUrls,
+  recordLinks,
   registerTools,
   validateModelCallArguments,
 } from "../../src/ts/tools.js";
@@ -132,7 +132,7 @@ describe("operational tools", () => {
       }),
     ).toEqual({
       records: [{ id: 7, name: "á" }],
-      web_urls: { "7": "https://odoo.test/web#model=res.partner&id=7" },
+      web_urls: { "7": "https://odoo.test/mail/view?model=res.partner&res_id=7" },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith("res.partner", [7], ["name"]);
     expect(markWrite).not.toHaveBeenCalled();
@@ -283,9 +283,10 @@ describe("chatter formats and navigation", () => {
       "https://odoo.test/base",
     );
     expect(publicOdooUrl("file:///tmp/private")).toBeNull();
-    expect(recordWebUrls("invalid", "res.partner", [7])).toEqual({});
-    expect(recordWebUrls("https://odoo.test", "x space", [7])).toEqual({
-      "7": "https://odoo.test/web#model=x+space&id=7",
+    expect(recordLinks("invalid", "res.partner", [7])).toEqual({});
+    expect(recordLinks("https://odoo.test", "x space", [7])).toEqual({});
+    expect(recordLinks("https://odoo.test", "res.partner", [7, -1])).toEqual({
+      "7": "https://odoo.test/mail/view?model=res.partner&res_id=7",
     });
   });
 });

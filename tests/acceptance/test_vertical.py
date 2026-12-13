@@ -105,7 +105,7 @@ async def test_record_crud(odoo_mcp: httpx.AsyncClient) -> None:
     created = _value(await _call(odoo_mcp, "record_create", model=model, values={"name": "CRUD"}))
     record_id = created["id"]
     assert record_id > 0
-    url = f"{odoo_mcp.headers['x-odoo-url'].rstrip('/')}/web#model={model}&id={record_id}"
+    url = f"{odoo_mcp.headers['x-odoo-url'].rstrip('/')}/mail/view?model={model}&res_id={record_id}"
     assert created["web_url"] == url
     found = _value(
         await _call(

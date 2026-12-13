@@ -1,4 +1,4 @@
-import type { Domain } from "@godoo-dev/client";
+import { type Domain, formatRecordUrl } from "@godoo-dev/client";
 import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import {
@@ -52,19 +52,23 @@ export function publicOdooUrl(value: string): string | null {
   }
 }
 
-export function recordWebUrls(
+/** Canonical record links; an invalid base URL, model or id yields no link instead of an error. */
+export function recordLinks(
   url: string,
   model: string,
   recordIds: number[],
 ): Record<string, string> {
   const base = publicOdooUrl(url);
   if (base === null) return {};
-  return Object.fromEntries(
-    recordIds.map((id) => [
-      String(id),
-      `${base}/web#${new URLSearchParams({ model, id: String(id) })}`,
-    ]),
-  );
+  const links: Record<string, string> = {};
+  for (const id of recordIds) {
+    try {
+      links[String(id)] = formatRecordUrl(base, model, id);
+    } catch {
+      // Skip records whose model or id cannot form a valid link.
+    }
+  }
+  return links;
 }
 
 /** Called by the outer request wrapper before creating/authenticating a client. */
@@ -334,7 +338,7 @@ export function registerTools({ register }: Registration): void {
         {
           records,
           count: records.length,
-          web_urls: recordWebUrls(creds.url, args.model, recordIds(records)),
+          web_urls: recordLinks(creds.url, args.model, recordIds(records)),
         },
         {
           maxReturnBytes: args.max_return_bytes,
@@ -355,7 +359,7 @@ export function registerTools({ register }: Registration): void {
         ? await readProperties(client, args.model, args.ids, args.fields)
         : await client.read(args.model, args.ids, args.fields ?? undefined);
       return deliverRecordResult(
-        { records, web_urls: recordWebUrls(creds.url, args.model, recordIds(records)) },
+        { records, web_urls: recordLinks(creds.url, args.model, recordIds(records)) },
         {
           maxReturnBytes: args.max_return_bytes,
           model: args.model,
@@ -380,7 +384,7 @@ export function registerTools({ register }: Registration): void {
     );
     return {
       id,
-      web_url: recordWebUrls(op.creds.url, args.model, [id])[String(id)] ?? null,
+      web_url: recordLinks(op.creds.url, args.model, [id])[String(id)] ?? null,
       ...audienceAnnotations(op, args.model, Object.keys(payload), "write"),
     };
   });
@@ -410,7 +414,7 @@ export function registerTools({ register }: Registration): void {
       );
       return {
         success,
-        web_urls: success ? recordWebUrls(op.creds.url, args.model, args.ids) : {},
+        web_urls: success ? recordLinks(op.creds.url, args.model, args.ids) : {},
         ...(success ? audienceAnnotations(op, args.model, Object.keys(payload), "write") : {}),
       };
     },

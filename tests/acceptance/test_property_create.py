@@ -142,7 +142,7 @@ async def test_sdk_friendly_create_and_independent_readback(
                 },
             )
         ).structured_content
-        assert created["web_url"].endswith(f"#model=project.task&id={created['id']}")
+        assert created["web_url"].endswith(f"/mail/view?model=project.task&res_id={created['id']}")
         raw = (
             await client.read(
                 "project.task", created["id"], ["name", "project_id", "task_properties"]
