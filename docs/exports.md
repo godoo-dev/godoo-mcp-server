@@ -142,9 +142,11 @@ expiry, timed deletion/recovery, and absence of rows in the calling model's cont
 
 ## Attachment transfers
 
-Attachment bytes never pass through MCP in either direction.
-`ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default 100 MiB on
-Node and 25 MiB on Workers, and never above the 100 MiB artifact limit.
+Attachment bytes never pass through MCP JSON-RPC tool messages in either
+direction (direct HTTP byte transfers use the separate `/webdav/<model>/<id>/`
+endpoint). `ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default
+100 MiB on Node and 25 MiB on Workers, and never above the 100 MiB artifact
+limit.
 
 ### Downloads
 
