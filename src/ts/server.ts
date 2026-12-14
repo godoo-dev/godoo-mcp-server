@@ -2,6 +2,7 @@ import {
   OdooAccessError,
   OdooAuthError,
   OdooClient,
+  OdooMissingError,
   OdooNetworkError,
   OdooProtocolError,
   OdooSafetyError,
@@ -19,6 +20,7 @@ import { guidance, guidanceIndex } from "./guidance.js";
 import contracts from "./tool-contracts.json" with { type: "json" };
 import { registerTools, validateModelCallArguments } from "./tools.js";
 import type { Credentials, Operation, Runtime, ToolArguments, ToolHandler } from "./types.js";
+import { handleWebdav } from "./webdav.js";
 
 declare const __VERSION__: string;
 export const version = typeof __VERSION__ === "undefined" ? "0.3.1" : __VERSION__;
@@ -43,15 +45,24 @@ export function resolveCredentials(request: Request, runtime: Runtime): Credenti
 
 function safeError(
   error: unknown,
-  state: { authenticated: boolean; write: boolean; network: boolean },
+  state: {
+    authenticated: boolean;
+    write: boolean;
+    network: boolean;
+    responseLimitExceeded: boolean;
+  },
 ) {
   if (error instanceof PublicError) return error;
+  if (state.responseLimitExceeded)
+    return new PublicError("Attachment exceeds the attachment size limit", "export_failed");
   if (!state.authenticated && state.network)
     return new PublicError("Odoo authentication connection failed", "auth_connection_failed");
   if (error instanceof OdooAuthError)
     return new PublicError("Odoo authentication failed", "auth_failed");
   if (error instanceof OdooAccessError)
     return new PublicError("Odoo access denied", "access_denied");
+  if (error instanceof OdooMissingError)
+    return new PublicError("Odoo record not found", "not_found");
   if (error instanceof OdooSafetyError)
     return new PublicError("Odoo operation was not approved", "write_not_approved");
   if (error instanceof OdooValidationError)
@@ -115,6 +126,42 @@ async function boundedResponse(
   });
 }
 
+/** Buffer an upstream reply under a strict byte bound before the SDK parses JSON. */
+async function boundedBytesResponse(
+  response: Response,
+  body: ReadableStream<Uint8Array>,
+  transport: AbortController,
+  maxBytes: number,
+  onLimitExceeded: () => void,
+): Promise<Response> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > maxBytes) {
+        onLimitExceeded();
+        throw new PublicError("Attachment exceeds the attachment size limit", "export_failed");
+      }
+      chunks.push(chunk.value);
+    }
+  } catch (error) {
+    transport.abort();
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  return new Response(concat(chunks, size), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 export async function withOperation<T>(
   request: Request,
   runtime: Runtime,
@@ -122,12 +169,20 @@ export async function withOperation<T>(
   callback: (operation: Operation) => Promise<T>,
   ledgerResult = false,
 ): Promise<T> {
-  const state = { authenticated: false, write: false, network: false };
+  const state = {
+    authenticated: false,
+    write: false,
+    network: false,
+    responseLimitExceeded: false,
+  };
+  let responseBound: number | undefined;
   const timeout = Number(runtime.config.ODOO_REQUEST_TIMEOUT_MS || 120000);
-  const signal = AbortSignal.any([
+  const signals: AbortSignal[] = [
     request.signal,
     AbortSignal.timeout(Number.isFinite(timeout) && timeout > 0 ? timeout : 120000),
-  ]);
+  ];
+  if (runtime.signal) signals.push(runtime.signal);
+  const signal = AbortSignal.any(signals);
   const transport = new AbortController();
   const upstream: typeof fetch = async (input, init) => {
     try {
@@ -135,10 +190,15 @@ export async function withOperation<T>(
         ...init,
         signal: AbortSignal.any([signal, transport.signal]),
       });
+      if (responseBound !== undefined && response.body) {
+        return await boundedBytesResponse(response, response.body, transport, responseBound, () => {
+          state.responseLimitExceeded = true;
+        });
+      }
       if (!ledgerResult || !response.body) return response;
       return await boundedResponse(response, response.body, transport);
     } catch (error) {
-      state.network = true;
+      if (!(error instanceof PublicError)) state.network = true;
       throw error;
     }
   };
@@ -154,6 +214,9 @@ export async function withOperation<T>(
       abort: (reason) => transport.abort(reason),
       markWrite: () => {
         state.write = true;
+      },
+      setResponseBound: (maxBytes) => {
+        responseBound = maxBytes;
       },
     });
     if (!ledgerResult) signal.throwIfAborted();
@@ -453,6 +516,23 @@ export function createHandler(runtime: Runtime) {
       maxRequestBodySize: 150 * 1024 * 1024,
     },
   );
+  function isWebdav(pathname: string): boolean {
+    return pathname === "/webdav" || pathname.startsWith("/webdav/");
+  }
+  async function routeMcp(
+    request: Request,
+    headers: Headers,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    if (request.headers.get("mcp-name") === "code_execute" && request.body) {
+      const body = await readCodeBody(request.body);
+      if (!body) return Response.json({ error: "code_request_limit" }, { status: 413 });
+      return handler.fetch(
+        new Request(request.url, { method: request.method, headers, signal, body }),
+      );
+    }
+    return handler.fetch(new Request(request, { headers, signal }));
+  }
   async function route(
     request: Request,
     url: URL,
@@ -463,17 +543,12 @@ export function createHandler(runtime: Runtime) {
     if (url.pathname === "/healthz") return Response.json({ status: "ok" });
     if (Array.isArray(credentials))
       return Response.json({ error: "missing_credentials", missing: credentials }, { status: 401 });
+    if (isWebdav(url.pathname))
+      return handleWebdav(request, { ...runtime, signal }, credentials, withOperation);
     if (url.pathname === "/mcp/")
       return new Response(null, { status: 307, headers: { location: "/mcp" } });
     if (url.pathname !== "/mcp") return new Response("Not Found", { status: 404 });
-    if (request.headers.get("mcp-name") === "code_execute" && request.body) {
-      const body = await readCodeBody(request.body);
-      if (!body) return Response.json({ error: "code_request_limit" }, { status: 413 });
-      return handler.fetch(
-        new Request(request.url, { method: request.method, headers, signal, body }),
-      );
-    }
-    return handler.fetch(new Request(request, { headers, signal }));
+    return routeMcp(request, headers, signal);
   }
   return {
     close: () => handler.close(),

@@ -1,6 +1,7 @@
 # MCP API in this checkout
 
-The app exposes Streamable HTTP at `/mcp` and unauthenticated `GET /healthz`.
+The app exposes Streamable HTTP at `/mcp`, record attachments over WebDAV at
+`/webdav/<model>/<id>/`, and unauthenticated `GET /healthz`.
 [Credentials](../README.md#credentials-and-network-boundary) apply to every other
 HTTP path. This source targets MCP `2026-07-28`, with independent requests and no
 session ID. For raw HTTP, send `Content-Type: application/json`,
@@ -16,6 +17,35 @@ versions may differ. The table
 follows this checkout's handlers; IDs are numeric Odoo IDs, `values` is a field-value
 object and domains use Odoo domain syntax. Optional `None` means omitted. `count`
 counts returned rows, not the total matching population.
+
+## WebDAV endpoint
+
+`/webdav/<model>/<id>/` exposes binary `ir.attachment` records for `(model, id)`
+under the caller's Odoo credentials (`X-Odoo-*` headers or `ODOO_*` env
+fallbacks).
+
+- **Layout:** detached binary attachments (`res_field = false`, not linked to
+  any visible `mail.message`) appear at `/webdav/<model>/<id>/<filename>`.
+  Attachments linked to visible `mail.message` records appear under
+  `/webdav/<model>/<id>/<YYYY-MM-DD>-<mail.message.id>/<filename>`. Collisions
+  within a bucket are disambiguated with ` (<id>)` before the extension.
+- **RO/RW gate:** controlled by `ODOO_WEBDAV_MODE` (`ro` default when unset,
+  `header`, or `rw`) and `X-Odoo-Webdav-Mode` (`ro` or `rw`). Unset/`ro` is a
+  hard read-only ceiling; invalid env returns `503`, invalid header returns
+  `400`, and mutating methods in RO mode return `403` before any Odoo RPC.
+- **Methods:** `OPTIONS`, `PROPFIND` (`Depth: 0` or `1`; `infinity` returns
+  `403`), `GET` (supports closed, open-ended and suffix `Range` headers;
+  `Content-Disposition: attachment`, `Cache-Control: no-store`), and `HEAD`
+  (metadata only). In RW mode, detached files also allow `PUT` (`201` create /
+  `204` overwrite), `DELETE` (`204`), and free-name `MOVE` within the same
+  record (`201`; occupied destinations or colliding duplicate base names return
+  `412`/`409`); chatter-linked files allow `DELETE` (`204`, unlinks the
+  `ir.attachment`). `MKCOL` returns `403` on unmapped paths and `405` (with
+  `Allow`) when the target already exists.
+  Under stock Odoo RPC, lookup and mutation are separate calls, so concurrent
+  external writes can still race.
+- **Size limit:** `GET` and `PUT` enforce `ODOO_ATTACHMENT_MAX_BYTES` (`413` on
+  excess) at both the streaming upload and upstream RPC response boundaries.
 
 ## Server-side Code Mode
 

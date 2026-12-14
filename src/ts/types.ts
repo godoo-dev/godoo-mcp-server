@@ -56,6 +56,8 @@ export interface Operation {
   markWrite(): void;
   /** Stop outstanding model transport without cancelling final result delivery. */
   abort?(reason?: string): void;
+  /** Bound the next upstream RPC response body before JSON parsing; pass undefined to clear. */
+  setResponseBound?(maxBytes: number | undefined): void;
 }
 export type ToolArguments = Record<string, unknown>;
 export type ToolHandler = (args: ToolArguments, operation: Operation) => Promise<unknown>;
