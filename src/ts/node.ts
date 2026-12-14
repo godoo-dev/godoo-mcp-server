@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
-import { toNodeHandler } from "@modelcontextprotocol/node";
 import { cleanupExpired } from "./artifacts.js";
 import { createNodeCodeExecutor } from "./code-node.js";
 import { createPinnedFetch } from "./external-node.js";
 import { enqueueMetadataRefresh, startMetadataJobs } from "./metadata-jobs.js";
+import { createNodeRequestListener } from "./node-http.js";
 import { createHandler, version } from "./server.js";
 import { createStorage } from "./storage.js";
 import type { Runtime } from "./types.js";
@@ -57,7 +57,7 @@ if (process.argv.includes("--version")) {
     }
   }
   const handler = createHandler(runtime);
-  const http = createServer(toNodeHandler(handler));
+  const http = createServer(createNodeRequestListener(handler));
   http.requestTimeout = 0;
   http.listen(Number(config.PORT || 8000), config.HOST || "0.0.0.0");
   let sweeping = false;
