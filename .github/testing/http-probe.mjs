@@ -118,6 +118,38 @@ try {
   }
   const [, discovered] = await request("server/discover");
   assert.deepEqual(discovered.result.supportedVersions, ["2026-07-28"]);
+  const legacyInit = await fetch(`${base}/mcp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "X-Odoo-Url": "http://127.0.0.1:1",
+      "X-Odoo-Database": "probe",
+      "X-Odoo-Username": "probe",
+      "X-Odoo-Password": "probe",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "probe", version: "1" },
+      },
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(legacyInit.status, 200);
+  assert(!legacyInit.headers.has("mcp-session-id"));
+  const legacyInitText = await legacyInit.text();
+  const legacyInitValue = JSON.parse(
+    legacyInitText
+      .split(/\r?\n/)
+      .find((line) => line.startsWith("data:"))
+      ?.slice(5) || legacyInitText,
+  );
+  assert.equal(legacyInitValue.result.protocolVersion, "2025-03-26");
   const [, index] = await request("resources/read", { uri: "skill://index.json" });
   for (const topic of JSON.parse(index.result.contents[0].text).topics) {
     const [, resource] = await request("resources/read", { uri: topic.url });

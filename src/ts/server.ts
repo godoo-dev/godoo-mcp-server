@@ -25,6 +25,12 @@ import { handleWebdav } from "./webdav.js";
 declare const __VERSION__: string;
 export const version = typeof __VERSION__ === "undefined" ? "0.3.1" : __VERSION__;
 export const protocolVersion = "2026-07-28";
+export const supportedProtocolVersions = [
+  protocolVersion,
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+] as const;
 // Client debug messages can contain RPC arguments. Only bounded server-owned events are emitted.
 debug.disable();
 
@@ -348,7 +354,7 @@ export function createHandler(runtime: Runtime) {
       const server = new McpServer(
         { name: "godoo-mcp-server", version },
         {
-          supportedProtocolVersions: [protocolVersion],
+          supportedProtocolVersions: [...supportedProtocolVersions],
           capabilities: {
             tools: { listChanged: false },
             resources: { subscribe: false, listChanged: false },
@@ -510,7 +516,7 @@ export function createHandler(runtime: Runtime) {
       return server;
     },
     {
-      legacy: "reject",
+      legacy: "stateless",
       responseMode: "sse",
       keepAliveMs: 15000,
       maxRequestBodySize: 150 * 1024 * 1024,
@@ -524,7 +530,8 @@ export function createHandler(runtime: Runtime) {
     headers: Headers,
     signal: AbortSignal,
   ): Promise<Response> {
-    if (request.headers.get("mcp-name") === "code_execute" && request.body) {
+    const mcpName = request.headers.get("mcp-name");
+    if ((mcpName === "code_execute" || (!mcpName && request.method === "POST")) && request.body) {
       const body = await readCodeBody(request.body);
       if (!body) return Response.json({ error: "code_request_limit" }, { status: 413 });
       return handler.fetch(

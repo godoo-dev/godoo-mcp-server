@@ -664,4 +664,71 @@ describe("built native Cloudflare Worker", () => {
     });
     expect(putRes.status).toBe(403);
   });
+
+  it("negotiates 2025-03-26, 2025-06-18, and 2025-11-25 statelessly on the native Worker", async () => {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "X-Odoo-Url": upstreamUrl,
+      "X-Odoo-Database": "worker-test",
+      "X-Odoo-Username": "alice",
+      "X-Odoo-Password": "disposable-key",
+    };
+    for (const ver of ["2025-03-26", "2025-06-18", "2025-11-25"]) {
+      const init = await worker.dispatchFetch("https://mcp.test/mcp", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: ver,
+            capabilities: {},
+            clientInfo: { name: "worker-probe", version: "1" },
+          },
+        }),
+      });
+      expect(init.status).toBe(200);
+      expect(init.headers.has("mcp-session-id")).toBe(false);
+      expect(object((await value(init)).result).protocolVersion).toBe(ver);
+
+      const list = await worker.dispatchFetch("https://mcp.test/mcp", {
+        method: "POST",
+        headers: { ...headers, "MCP-Protocol-Version": ver },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+      });
+      expect(list.status).toBe(200);
+      expect(list.headers.has("mcp-session-id")).toBe(false);
+      expect(array(object((await value(list)).result).tools)).toHaveLength(
+        Object.keys(contracts).length,
+      );
+    }
+
+    const rejected = await worker.dispatchFetch("https://mcp.test/mcp", {
+      method: "POST",
+      headers: { ...headers, "MCP-Protocol-Version": "2024-11-05" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list", params: {} }),
+    });
+    expect(rejected.status).toBe(400);
+
+    const unauth = await worker.dispatchFetch("https://mcp.test/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "worker-probe", version: "1" },
+        },
+      }),
+    });
+    expect(unauth.status).toBe(401);
+  });
 });

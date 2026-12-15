@@ -125,6 +125,131 @@ describe("public MCP contract", () => {
     expect((await rpcValue(response)).result.supportedVersions).toEqual([protocolVersion]);
     await handler.close();
   });
+  it("negotiates 2025-03-26, 2025-06-18, and 2025-11-25 statelessly while rejecting unsupported versions and missing credentials", async () => {
+    const handler = createHandler({ config: {} });
+    for (const version of ["2025-03-26", "2025-06-18", "2025-11-25"] as const) {
+      const init = await handler.fetch(
+        new Request("https://mcp.test/mcp", {
+          method: "POST",
+          headers: {
+            ...credentials,
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: version,
+              capabilities: {},
+              clientInfo: { name: "probe", version: "1" },
+            },
+          }),
+        }),
+      );
+      expect(init.status).toBe(200);
+      expect(init.headers.has("mcp-session-id")).toBe(false);
+      expect((await rpcValue(init)).result.protocolVersion).toBe(version);
+
+      const initialized = await handler.fetch(
+        new Request("https://mcp.test/mcp", {
+          method: "POST",
+          headers: {
+            ...credentials,
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            "MCP-Protocol-Version": version,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+        }),
+      );
+      expect(initialized.status).toBe(202);
+
+      const list = await handler.fetch(
+        new Request("https://mcp.test/mcp", {
+          method: "POST",
+          headers: {
+            ...credentials,
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            "MCP-Protocol-Version": version,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+        }),
+      );
+      expect(list.status).toBe(200);
+      expect(list.headers.has("mcp-session-id")).toBe(false);
+      expect((await rpcValue(list)).result.tools).toHaveLength(Object.keys(contracts).length);
+    }
+
+    for (const unsupported of ["2024-11-05", "1999-01-01"]) {
+      const rejected = await handler.fetch(
+        new Request("https://mcp.test/mcp", {
+          method: "POST",
+          headers: {
+            ...credentials,
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            "MCP-Protocol-Version": unsupported,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list", params: {} }),
+        }),
+      );
+      expect(rejected.status).toBe(400);
+    }
+
+    const unauthInit = await handler.fetch(
+      new Request("https://mcp.test/mcp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "initialize",
+          params: {
+            protocolVersion: "2025-03-26",
+            capabilities: {},
+            clientInfo: { name: "probe", version: "1" },
+          },
+        }),
+      }),
+    );
+    expect(unauthInit.status).toBe(401);
+    expect((await unauthInit.json()).error).toBe("missing_credentials");
+
+    const getMcp = await handler.fetch(
+      new Request("https://mcp.test/mcp", {
+        method: "GET",
+        headers: { ...credentials, "MCP-Protocol-Version": "2025-03-26" },
+      }),
+    );
+    expect(getMcp.status).toBe(405);
+
+    const oversizedLegacy = await handler.fetch(
+      new Request("https://mcp.test/mcp", {
+        method: "POST",
+        headers: {
+          ...credentials,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-03-26",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: { name: "code_execute", arguments: { code: " ".repeat(600000) } },
+        }),
+      }),
+    );
+    expect(oversizedLegacy.status).toBe(413);
+    expect(await oversizedLegacy.json()).toEqual({ error: "code_request_limit" });
+    await handler.close();
+  });
   it("rejects invalid model context before authentication and sanitizes auth errors", async () => {
     let calls = 0;
     const events: Record<string, unknown>[] = [];
