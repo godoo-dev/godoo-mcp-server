@@ -3,8 +3,10 @@
 The app exposes Streamable HTTP at `/mcp`, record attachments over WebDAV at
 `/webdav/<model>/<id>/`, and unauthenticated `GET /healthz`.
 [Credentials](../README.md#credentials-and-network-boundary) apply to every other
-HTTP path. This source targets MCP `2026-07-28`, with independent requests and no
-session ID. For raw HTTP, send `Content-Type: application/json`,
+HTTP path. This source targets MCP `2026-07-28` and also supports stateless
+`2025-11-25`, `2025-06-18`, and `2025-03-26` clients (`initialize` plus
+independent requests with `MCP-Protocol-Version`, no session ID). For raw modern
+(`2026-07-28`) HTTP, send `Content-Type: application/json`,
 `Accept: application/json, text/event-stream`, `MCP-Protocol-Version: 2026-07-28`
 and `MCP-Method` matching the JSON-RPC method. `tools/call` and `resources/read`
 also need `MCP-Name` matching the tool name or resource URI, respectively.

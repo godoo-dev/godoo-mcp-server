@@ -68,6 +68,7 @@ Exercise the relevant rows; a representative basic trial uses all of these:
 | --- | --- |
 | Fresh `tools/list`, then another independent request | HTTP 200; includes `users_whoami`; neither response has `mcp-session-id`. No initialization/session ID was sent. |
 | `server/discover` with modern metadata | HTTP 200; supported version 2026-07-28 and fixed catalog capabilities (`subscribe`/`listChanged` disabled). |
+| `initialize` with `protocolVersion: "2025-03-26"` (and throwaway credentials) | HTTP 200; negotiated `protocolVersion` is `2025-03-26` with no `mcp-session-id`. |
 | `resources/read` for `skill://odoo/SKILL.md` | HTTP 200 with nonempty Markdown content, not a `Not Found` fallback. |
 | `tools/call` for `guidance_get` with empty arguments | HTTP 200 with the same bundled index Markdown. This tool does not connect to Odoo. |
 | Read `skill://index.json`, then retrieve each topic through resource and tool paths | Every declared topic returns identical nonempty Markdown through both interfaces; unknown tool paths fail and unknown resources return Not Found. |

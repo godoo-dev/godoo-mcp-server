@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept stateless MCP `2025-03-26`, `2025-06-18`, and `2025-11-25` clients
+  alongside `2026-07-28` (`legacy: "stateless"` and explicit
+  `supportedProtocolVersions`), fixing HTTP 400 (`-32022`) `initialize`
+  rejections for MCP v1 clients such as Claude Code.
+
 ## [0.5.0]
 
 ## [0.4.0]
