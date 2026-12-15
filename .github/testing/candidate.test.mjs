@@ -397,6 +397,9 @@ test("image observations reject wrong bytes, root and wrong installed version", 
 test("release requires clean matching version tag on main ancestry", (t) => {
   const state = fixture(t);
   verifyCandidate(state.directory, { root: state.root, releaseRef: "refs/tags/v0.3.1" });
+  state.candidate.source_ref = "refs/heads/main";
+  state.save();
+  verifyCandidate(state.directory, { root: state.root, releaseRef: "refs/tags/v0.3.1" });
   assert.throws(() =>
     requireReleaseRef("refs/tags/v0.4.0", state.candidate.source.sha, "0.3.1", state.root),
   );
@@ -404,7 +407,7 @@ test("release requires clean matching version tag on main ancestry", (t) => {
   state.save();
   assert.throws(
     () => verifyCandidate(state.directory, { root: state.root, releaseRef: "refs/tags/v0.3.1" }),
-    /matching tag candidate/,
+    /matching tag or main candidate/,
   );
 });
 
@@ -673,7 +676,7 @@ test("release verification rejects dirty sources after the tag check", (t) => {
   );
   assert.throws(
     () => verifyCandidate(state.directory, { root: state.root, releaseRef: "refs/tags/v0.3.1" }),
-    /clean matching tag candidate/,
+    /clean matching tag or main candidate/,
   );
 });
 

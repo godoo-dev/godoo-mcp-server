@@ -323,8 +323,11 @@ export function verifyCandidate(directory, { root = ROOT, complete = false, rele
   if (complete) verifyCompleteProofs(directory, candidate);
   if (releaseRef !== undefined) {
     requireReleaseRef(releaseRef, candidate.source.sha, candidate.version, root);
-    if (candidate.source.dirty || candidate.source_ref !== releaseRef)
-      throw new Error("Publication requires a clean matching tag candidate");
+    if (
+      candidate.source.dirty ||
+      (candidate.source_ref !== releaseRef && candidate.source_ref !== "refs/heads/main")
+    )
+      throw new Error("Publication requires a clean matching tag or main candidate");
   }
   return candidate;
 }
