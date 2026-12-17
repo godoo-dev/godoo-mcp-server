@@ -85,22 +85,7 @@ async function bounded(promise: Promise<unknown>, timeoutMs = 5000): Promise<voi
 
 function upstreamRpcResult(args: unknown[]): unknown {
   if (args[4] === "echo") return { args: args[5], kwargs: args[6] };
-  if (args[3] === "mail.message") return [];
-  if (args[3] !== "ir.attachment") return [{ id: 7, name: "Native R2 résumé" }];
-  if (args[4] === "read") {
-    return [{ id: 90, datas: Buffer.from("worker-dav-bytes").toString("base64") }];
-  }
-  return [
-    {
-      id: 90,
-      name: "hello.txt",
-      mimetype: "text/plain",
-      file_size: 16,
-      create_date: "2026-12-14 08:00:00",
-      write_date: "2026-12-14 08:00:00",
-      checksum: "worker-chk-90",
-    },
-  ];
+  return [{ id: 7, name: "Native R2 résumé" }];
 }
 
 describe("built native Cloudflare Worker", () => {
@@ -656,35 +641,6 @@ describe("built native Cloudflare Worker", () => {
     expect(writes).toBe(1);
     const healthy = await worker.dispatchFetch("https://mcp.test/healthz");
     expect(await healthy.json()).toEqual({ status: "ok" });
-  });
-
-  it("serves WebDAV PROPFIND and GET in default read-only mode on the native Worker", async () => {
-    const headers = {
-      "X-Odoo-Url": upstreamUrl,
-      "X-Odoo-Database": "worker-test",
-      "X-Odoo-Username": "alice",
-      "X-Odoo-Password": "disposable-key",
-    };
-    const propRes = await worker.dispatchFetch("https://mcp.test/webdav/res.partner/7/", {
-      method: "PROPFIND",
-      headers: { ...headers, Depth: "1" },
-    });
-    expect(propRes.status).toBe(207);
-    expect(await propRes.text()).toContain("/webdav/res.partner/7/hello.txt");
-
-    const getRes = await worker.dispatchFetch("https://mcp.test/webdav/res.partner/7/hello.txt", {
-      method: "GET",
-      headers,
-    });
-    expect(getRes.status).toBe(200);
-    expect(await getRes.text()).toBe("worker-dav-bytes");
-
-    const putRes = await worker.dispatchFetch("https://mcp.test/webdav/res.partner/7/blocked.txt", {
-      method: "PUT",
-      headers: { ...headers, "X-Odoo-Webdav-Mode": "rw" },
-      body: "blocked",
-    });
-    expect(putRes.status).toBe(403);
   });
 
   it("negotiates 2025-03-26, 2025-06-18, and 2025-11-25 statelessly on the native Worker", async () => {

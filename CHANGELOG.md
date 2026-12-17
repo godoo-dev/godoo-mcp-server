@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** Removed `/webdav` on Node and Cloudflare Workers, including
+  `ODOO_WEBDAV_MODE` and `X-Odoo-Webdav-Mode`. For file access to Odoo records,
+  use the [godoo-rclone backend](https://github.com/godoo-dev/godoo-rclone).
+
 ## [0.6.0]
 
 ### Added
