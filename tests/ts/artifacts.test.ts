@@ -106,6 +106,22 @@ describe("record result delivery", () => {
     ).rejects.toThrow("Private export storage is not configured correctly");
   });
 
+  it("returns every result inline under inline delivery, up to the attachment limit", async () => {
+    const result = { records: ["x".repeat(1000)] };
+    const size = new TextEncoder().encode(JSON.stringify(result)).byteLength;
+    const config = { ODOO_EXPORT_PROVIDER: "Inline", ODOO_ATTACHMENT_MAX_BYTES: String(size) };
+    for (const maxReturnBytes of [undefined, 0, 500, null]) {
+      expect(await deliverRecordResult(result, { ...options, maxReturnBytes }, { config })).toBe(
+        result,
+      );
+    }
+    await expect(
+      deliverRecordResult(result, options, {
+        config: { ...config, ODOO_ATTACHMENT_MAX_BYTES: String(size - 1) },
+      }),
+    ).rejects.toMatchObject({ category: "export_failed" });
+  });
+
   it.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects invalid byte limit %s",
     async (maxReturnBytes) => {
@@ -302,6 +318,9 @@ describe("cleanup", () => {
     expect(objects.has(upload("60"))).toBe(false);
     expect(objects.has(upload("2700", "d".repeat(64)))).toBe(true);
     expect(objects.size).toBe(3);
+  });
+  it("is a no-op under inline delivery", async () => {
+    expect(await cleanupExpired({ config: { ODOO_EXPORT_PROVIDER: "inline" } })).toBe(0);
   });
 });
 

@@ -394,6 +394,13 @@ describe("code_execute envelope", () => {
       logs: ["l"],
       elapsed_ms: 3,
     });
+    stub.mockResolvedValueOnce(executed({ result: "abcdef" }));
+    operation.runtime.config = { ...operation.runtime.config, ODOO_EXPORT_PROVIDER: "inline" };
+    expect(await run("x", { max_return_bytes: 0 })).toMatchObject({
+      status: "success",
+      result: "abcdef",
+    });
+    operation.runtime.config = { ...operation.runtime.config, ODOO_EXPORT_PROVIDER: undefined };
     stub.mockResolvedValueOnce(executed({ result: "abc" }));
     expect(await run("x", { max_return_bytes: 5 })).toMatchObject({
       status: "success",

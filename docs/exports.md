@@ -7,6 +7,8 @@ Configure an existing private bucket for artifact delivery from
 signed GET URLs across R2, S3 and GCS. Workers can use a native R2 binding for object operations. Credentials are server configuration;
 callers cannot select providers, buckets, object keys or credentials.
 `attachments_download` uses the same configuration for every nonempty attachment.
+Deployments behind a gateway that stores large results itself can use
+[inline delivery](#inline-delivery) instead of a bucket.
 
 The configuration below is a source-level setup example. No live provider or
 deployed caller path has been qualified by this change.
@@ -140,11 +142,37 @@ provider and host: checksum/count agreement, private access rejection without a
 capability, a different object's rejection, bearer-access scope, actual configured
 expiry, timed deletion/recovery, and absence of rows in the calling model's context.
 
+## Inline delivery
+
+`ODOO_EXPORT_PROVIDER=inline` is for deployments behind an MCP client or gateway
+that stores binary and large tool results outside model context. It needs no
+bucket; bucket, credential, TTL and grace settings are unused, no objects are
+stored and the cleanup sweep does nothing. It is never selected implicitly: an
+unset or unrecognized provider still fails safely when storage is needed.
+
+- `record_search` and `record_read` return the normal result inline whatever
+  `max_return_bytes` says. A result whose compact JSON exceeds
+  `ODOO_ATTACHMENT_MAX_BYTES` fails with `export_failed`; it is never truncated.
+- `code_execute` returns its final value inline; the sandbox already bounds it
+  to 1 MiB.
+- `attachments_download` without `upload_url` returns the receipt
+  `{"delivery":"inline","id","name","mimetype","size_bytes","sha256","source"}`
+  as `structuredContent` and as a text block, followed by one embedded resource
+  block `{"type":"resource","resource":{"uri":"odoo://attachment/<id>/<name>","mimeType":...,"blob":<base64>}}`.
+  The URI only identifies the file; it cannot be read back. With `upload_url`,
+  the caller's PUT destination is used as before.
+- Uploads still need managed storage for `upload_key`; `source_url` works.
+
+The bytes reach the client: without a gateway that intercepts embedded resource
+blobs, they enter the model's context. An inline download holds several copies
+of the file in memory; on Workers (128 MiB isolates) set
+`ODOO_ATTACHMENT_MAX_BYTES` to about 10 MiB rather than the 25 MiB default.
+
 ## Attachment transfers
 
-Attachment bytes never pass through MCP JSON-RPC tool messages in either
-direction (direct HTTP byte transfers use the separate `/webdav/<model>/<id>/`
-endpoint). `ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default
+With managed storage, attachment bytes never pass through MCP JSON-RPC tool
+messages in either direction (direct HTTP byte transfers use the separate
+`/webdav/<model>/<id>/` endpoint). `ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default
 100 MiB on Node and 25 MiB on Workers, and never above the 100 MiB artifact
 limit.
 

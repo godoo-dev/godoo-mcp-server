@@ -352,7 +352,7 @@
   "attachments_download": {
     "name": "attachments_download",
     "title": "Attachments Download",
-    "description": "Download an ir.attachment by id without returning its content through MCP. By default the bytes are copied to the server's private artifact storage and a short-lived signed download_url is returned with filename, MIME type, byte size, SHA-256 and expiry/cleanup metadata (requires configured artifact storage). With upload_url, the bytes are instead sent by HTTPS PUT, with a Content-Type header set to the attachment MIME type, to that caller-owned URL (for example a presigned S3/R2/GCS PUT URL); this overwrites whatever object the URL addresses. upload_url must be public HTTPS without credentials; private, loopback, link-local and internal addresses are refused and redirects are not followed. Odoo is only read. Attachments above the configured attachment limit are refused before their content is read. Returns an error dict when the attachment does not exist or has no binary content. attachment_id: numeric id of the ir.attachment record.",
+    "description": "Download an ir.attachment by id. By default the bytes are copied to the server's private artifact storage and a short-lived signed download_url is returned with filename, MIME type, byte size, SHA-256 and expiry/cleanup metadata (requires configured artifact storage). When the operator sets inline delivery, the result is an inline receipt with that metadata plus one embedded resource content block carrying the bytes as base64, for a client or gateway that stores binary results outside model context. With upload_url, the bytes are instead sent by HTTPS PUT, with a Content-Type header set to the attachment MIME type, to that caller-owned URL (for example a presigned S3/R2/GCS PUT URL); this overwrites whatever object the URL addresses. upload_url must be public HTTPS without credentials; private, loopback, link-local and internal addresses are refused and redirects are not followed. Odoo is only read. Attachments above the configured attachment limit are refused before their content is read. Returns an error dict when the attachment does not exist or has no binary content. attachment_id: numeric id of the ir.attachment record.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -469,7 +469,7 @@
           "additionalProperties": false,
           "properties": {
             "delivery": {
-              "const": "external"
+              "enum": ["external", "inline"]
             },
             "id": {
               "type": "integer"
@@ -1000,7 +1000,7 @@
   "record_search": {
     "name": "record_search",
     "title": "Record Search",
-    "description": "Search records of any Odoo model using a domain filter. Returns matching records with the requested fields in a single call. domain uses raw Odoo domain syntax: list of triples, e.g. [['active','=',True]]. Pagination: pass limit + offset. Default limit=80. Use a bounded positive integer limit. max_return_bytes defaults to 500 UTF-8 JSON bytes: larger results return only a private JSON artifact receipt with a signed URL (default 60 minutes). Set 0 to force artifact delivery, null to return the full result inline. Odoo is only read; artifact delivery creates a temporary stored copy. Select friendly properties with fields such as properties.task_properties.priority. The same path and friendly choices work in domain predicates constrained to one definition parent. Property filtering happens before pagination.",
+    "description": "Search records of any Odoo model using a domain filter. Returns matching records with the requested fields in a single call. domain uses raw Odoo domain syntax: list of triples, e.g. [['active','=',True]]. Pagination: pass limit + offset. Default limit=80. Use a bounded positive integer limit. max_return_bytes defaults to 500 UTF-8 JSON bytes: larger results return only a private JSON artifact receipt with a signed URL (default 60 minutes). Set 0 to force artifact delivery, null to return the full result inline. When the operator sets inline delivery, every result is returned inline up to the server's attachment size limit, whatever max_return_bytes says. Odoo is only read; artifact delivery creates a temporary stored copy. Select friendly properties with fields such as properties.task_properties.priority. The same path and friendly choices work in domain predicates constrained to one definition parent. Property filtering happens before pagination.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1086,7 +1086,7 @@
   "record_read": {
     "name": "record_read",
     "title": "Record Read",
-    "description": "Read fields of specific records by id list. max_return_bytes defaults to 500 UTF-8 JSON bytes: larger results return only a private JSON artifact receipt with a signed URL (default 60 minutes). Set 0 to force artifact delivery, null to return the full result inline. Odoo is only read; artifact delivery creates a temporary stored copy. Select properties.<container> or properties.<container>.<name> for friendly names and choice values discovered through discovery_get_fields.",
+    "description": "Read fields of specific records by id list. max_return_bytes defaults to 500 UTF-8 JSON bytes: larger results return only a private JSON artifact receipt with a signed URL (default 60 minutes). Set 0 to force artifact delivery, null to return the full result inline. When the operator sets inline delivery, every result is returned inline up to the server's attachment size limit, whatever max_return_bytes says. Odoo is only read; artifact delivery creates a temporary stored copy. Select properties.<container> or properties.<container>.<name> for friendly names and choice values discovered through discovery_get_fields.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1388,7 +1388,7 @@
   "code_execute": {
     "name": "code_execute",
     "title": "Execute Godoo Code",
-    "description": "Run an async JavaScript body in a fresh sandbox with native client and introspect. Read code_reference first. Every RPC needs host target/user/method grants and effects matching operator policy. Requested effects default read and never grant authority. Inspect status and ledger; writes are independent transactions. Unknown outcomes stop dispatch; never replay automatically. Only final result is routed inline or to private storage.",
+    "description": "Run an async JavaScript body in a fresh sandbox with native client and introspect. Read code_reference first. Every RPC needs host target/user/method grants and effects matching operator policy. Requested effects default read and never grant authority. Inspect status and ledger; writes are independent transactions. Unknown outcomes stop dispatch; never replay automatically. Only final result is routed inline or to private storage; under operator inline delivery it is always inline.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

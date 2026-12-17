@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   attachmentMaxBytes,
+  InlineResource,
   MAX_ARTIFACT_BYTES,
   WORKER_ATTACHMENT_MAX_BYTES,
 } from "../../src/ts/artifacts.ts";
@@ -672,6 +673,33 @@ describe("attachments_download", () => {
     expect(store.put).not.toHaveBeenCalled();
   });
 
+  it("returns an inline receipt without storage, unless a caller URL is given", async () => {
+    const config = { ODOO_EXPORT_PROVIDER: "inline" };
+    const { invoke } = harness({ read: reader(metadata) }, { config, storage: undefined });
+    const result = await invoke("attachments_download", { attachment_id: 7 });
+    expect(result).toBeInstanceOf(InlineResource);
+    const { receipt, resource } = result as InlineResource;
+    expect(output("attachments_download").parse(receipt)).toEqual({
+      delivery: "inline",
+      id: 7,
+      name: "r.txt",
+      mimetype: "text/plain",
+      size_bytes: 5,
+      sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+      source: { tool: "attachments_download", model: "ir.attachment", id: 7 },
+    });
+    expect(resource).toEqual({
+      uri: "odoo://attachment/7/r.txt",
+      mimeType: "text/plain",
+      blob: "aGVsbG8=",
+    });
+    const externalFetch = vi.fn<ExternalFetch>(async () => new Response(null, { status: 200 }));
+    const external = harness({ read: reader(metadata) }, { config, externalFetch });
+    expect(
+      await external.invoke("attachments_download", { attachment_id: 7, upload_url: SECRET_URL }),
+    ).toMatchObject({ delivery: "external" });
+  });
+
   it("refuses a redirecting caller URL", async () => {
     const externalFetch = vi.fn<ExternalFetch>(
       async () => new Response(null, { status: 307, headers: { Location: "https://x.test" } }),
@@ -688,6 +716,13 @@ describe("attachments_download", () => {
     await expect(invoke("attachments_download", { attachment_id: 7 })).rejects.toMatchObject({
       category: "export_failed",
     });
+    const unknown = harness(
+      { read },
+      { storage: undefined, config: { ODOO_EXPORT_PROVIDER: "inlin" } },
+    );
+    await expect(
+      unknown.invoke("attachments_download", { attachment_id: 7 }),
+    ).rejects.toMatchObject({ category: "export_failed" });
     await expect(
       invoke("attachments_download", { attachment_id: 7, upload_url: "https://[::1]/x" }),
     ).rejects.toThrow("External URL is not allowed");

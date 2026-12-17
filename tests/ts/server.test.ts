@@ -605,6 +605,28 @@ describe("characterization of tool call outcomes and logging", () => {
     expect(finished).toMatchObject({ outcome: "error", category: "auth_connection_failed" });
   });
 
+  it("carries an inline attachment once, as an embedded resource beside the receipt", async () => {
+    const fetch = odooFetch((body) =>
+      JSON.stringify(body).includes('"datas"')
+        ? [{ id: 7, datas: "aGVsbG8=" }]
+        : [{ id: 7, name: "r.txt", mimetype: "text/plain", file_size: 5, type: "binary" }],
+    );
+    const { value } = await callTool(
+      "attachments_download",
+      { attachment_id: 7 },
+      { fetch, config: { ODOO_EXPORT_PROVIDER: "inline" } },
+    );
+    const { content, structuredContent } = value.result;
+    expect(structuredContent).toMatchObject({ delivery: "inline", id: 7, size_bytes: 5 });
+    expect(content).toEqual([
+      { type: "text", text: JSON.stringify(structuredContent) },
+      {
+        type: "resource",
+        resource: { uri: "odoo://attachment/7/r.txt", mimeType: "text/plain", blob: "aGVsbG8=" },
+      },
+    ]);
+  });
+
   it("maps code_execute status to log outcome", async () => {
     const fetch = odooFetch(() => true);
     const unavailable = await callTool("code_execute", { code: "return 1" }, { fetch });

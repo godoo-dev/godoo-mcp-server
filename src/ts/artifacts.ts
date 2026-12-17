@@ -1,11 +1,24 @@
 import { PublicError } from "./errors.ts";
 import { createStorage } from "./storage.ts";
-import type { ObjectStore, Runtime } from "./types.ts";
+import type { Config, ObjectStore, Runtime } from "./types.ts";
 
 export const MAX_ARTIFACT_BYTES = 100 * 1024 * 1024;
 export const WORKER_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 const MANAGED_KEY = /^exports\/v1\/([1-9][0-9]*)\/[0-9a-f]{32}\.(?:json|bin)$/;
 export const UPLOAD_KEY = /^uploads\/v1\/([1-9][0-9]*)\/[0-9a-f]{64}\.bin$/;
+
+/** `ODOO_EXPORT_PROVIDER=inline`: the operator's gateway, not object storage, takes large results. */
+export function inlineDelivery(config: Config): boolean {
+  return config.ODOO_EXPORT_PROVIDER?.trim().toLowerCase() === "inline";
+}
+
+/** A tool result whose bytes travel once, as an MCP embedded resource beside the receipt. */
+export class InlineResource {
+  constructor(
+    readonly receipt: Record<string, unknown>,
+    readonly resource: { uri: string; mimeType: string; blob: string },
+  ) {}
+}
 
 function exportError(message: string): PublicError {
   return new PublicError(message, "export_failed");
@@ -190,8 +203,9 @@ export async function deliverRecordResult(
 ): Promise<Record<string, unknown>> {
   runtime.signal?.throwIfAborted();
   const bound = options.maxReturnBytes === undefined ? 500 : options.maxReturnBytes;
-  if (bound === null) return result;
-  if (!Number.isSafeInteger(bound) || bound < 0) {
+  const inline = inlineDelivery(runtime.config);
+  if (bound === null && !inline) return result;
+  if (bound !== null && (!Number.isSafeInteger(bound) || bound < 0)) {
     throw new PublicError("max_return_bytes must be a nonnegative integer or null");
   }
   let content: Uint8Array;
@@ -200,7 +214,14 @@ export async function deliverRecordResult(
   } catch {
     throw exportError("Private export delivery failed");
   }
-  if (content.byteLength <= bound) return result;
+  if (inline) {
+    const limit = attachmentMaxBytes(runtime);
+    if (content.byteLength > limit) {
+      throw exportError(`Result exceeds the ${limit} byte inline delivery limit`);
+    }
+    return result;
+  }
+  if (bound === null || content.byteLength <= bound) return result;
   const receipt = await deliverArtifact(
     content,
     { source: { tool: options.tool, model: options.model } },
@@ -318,6 +339,7 @@ export async function deleteUpload(runtime: Runtime, key: string): Promise<void>
 }
 
 export async function cleanupExpired(runtime: Runtime): Promise<number> {
+  if (inlineDelivery(runtime.config)) return 0;
   const store = storage(runtime);
   let deleted = 0;
   deleted += await sweep(store, runtime, "exports/v1/", MANAGED_KEY);
