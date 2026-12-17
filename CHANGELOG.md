@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- `ODOO_EXPORT_PROVIDER=inline` returns results in the tool result instead of
+  private storage, for clients or gateways that keep binary and large results
+  out of model context. `attachments_download` returns an inline receipt and
+  one embedded resource block carrying the bytes; `record_search`,
+  `record_read` and `code_execute` return their results inline regardless of
+  `max_return_bytes`. `ODOO_ATTACHMENT_MAX_BYTES` caps inline attachments and
+  record results. Unset or unrecognized providers still fail safely without
+  storage.
+
 ## [0.5.1]
 
 ### Fixed

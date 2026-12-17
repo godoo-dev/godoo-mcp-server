@@ -6,6 +6,8 @@ import {
   deleteUpload,
   deliverArtifact,
   deliverRecordResult,
+  InlineResource,
+  inlineDelivery,
   prepareUpload,
   readUpload,
   requireManagedStorage,
@@ -628,14 +630,31 @@ export function registerTools({ register }: Registration): void {
     async (args, { client, runtime, signal }) => {
       const id = args.attachment_id;
       const maxBytes = attachmentMaxBytes(runtime);
+      const inline = args.upload_url == null && inlineDelivery(runtime.config);
       if (args.upload_url != null) parseExternalUrl(args.upload_url);
-      else requireManagedStorage(runtime);
+      else if (!inline) requireManagedStorage(runtime);
       const read = await readAttachment(client, id, maxBytes);
       if ("error" in read) return read;
       const { content, metadata } = read;
       const name = metadata.name || "attachment";
       const mimetype = metadata.mimetype || "application/octet-stream";
       const source = { tool: "attachments_download", model: "ir.attachment", id };
+      const copyReceipt = async (delivery: string) => ({
+        delivery,
+        id,
+        name,
+        mimetype,
+        size_bytes: content.byteLength,
+        sha256: await sha256Hex(content),
+        source,
+      });
+      if (inline) {
+        return new InlineResource(await copyReceipt("inline"), {
+          uri: `odoo://attachment/${id}/${encodeURIComponent(name)}`,
+          mimeType: mimetype,
+          blob: toBase64(content),
+        });
+      }
       if (args.upload_url != null) {
         const response = await externalRequest(runtime.externalFetch, args.upload_url, {
           method: "PUT",
@@ -644,15 +663,7 @@ export function registerTools({ register }: Registration): void {
           signal,
         });
         await response.body?.cancel().catch(() => undefined);
-        return {
-          delivery: "external",
-          id,
-          name,
-          mimetype,
-          size_bytes: content.byteLength,
-          sha256: await sha256Hex(content),
-          source,
-        };
+        return copyReceipt("external");
       }
       const receipt = await deliverArtifact(content, { source, filename: name, mimetype }, runtime);
       return { ...receipt, id, name, mimetype };

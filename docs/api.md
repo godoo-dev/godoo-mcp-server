@@ -150,7 +150,9 @@ request-local, not a durable recovery journal.
 
 Only the completed program's JSON value is measured for delivery. It returns
 inline up to `max_return_bytes`; `null` keeps it inline and `0` requests private
-storage. Larger results use the existing signed artifact machinery. The ledger
+storage. Larger results use the existing signed artifact machinery; under
+operator [inline delivery](exports.md#inline-delivery) the value is always
+returned inline. The ledger
 and bounded logs stay inline. Intermediate SDK values never become artifact
 receipts. Storage failure returns `result_delivery_failed` with the ledger and
 never reruns the program. The final value must be JSON-serializable; Map/Set values
@@ -248,9 +250,12 @@ record artifacts and `source.id` set to the attachment. With `upload_url`, the
 server sends the bytes by HTTPS `PUT` with a `Content-Type` header set to the
 attachment MIME type, overwriting the object the URL addresses, and returns
 `delivery="external"`, `id`, `name`, `mimetype`, `size_bytes`, `sha256` and
-`source`. There is no inline opt-out: bytes, base64, previews and automatically
-dereferenced resources are excluded. The signed GET returns the original binary
-with its MIME type and an attachment download disposition carrying the filename.
+`source`. Callers have no inline opt-out: bytes, base64, previews and
+automatically dereferenced resources are excluded, unless the operator sets
+`ODOO_EXPORT_PROVIDER=inline`. Then the receipt has `delivery="inline"` and the
+same fields as the external one, and the bytes follow once as an embedded
+resource content block (see [inline delivery](exports.md#inline-delivery)).
+The signed GET returns the original binary with its MIME type and an attachment download disposition carrying the filename.
 Sanitized storage failures and 60 + 30 minute defaults apply. Odoo permissions
 still govern both binary and metadata reads; no stored copy is created on access
 denial. Its annotations mark it destructive because an `upload_url` PUT replaces
@@ -452,6 +457,9 @@ count still counts that selected page, not the entire matching population.
 Artifact delivery requires [server storage configuration](exports.md). Small
 inline results and `max_return_bytes=null` need no storage. An oversized result
 without working storage returns a safe error; it never falls back to inline rows.
+Under operator [inline delivery](exports.md#inline-delivery), every result is
+returned inline up to `ODOO_ATTACHMENT_MAX_BYTES`, whatever `max_return_bytes`
+says.
 Artifact files exceeding 100 MiB fail safely; the explicit inline opt-out has no
 artifact size cap. The tools read Odoo only, but can create a temporary stored copy,
 so their annotations set `readOnlyHint=false` and `destructiveHint=false`.

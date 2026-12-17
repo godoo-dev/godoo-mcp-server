@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
-import { cleanupExpired } from "./artifacts.js";
+import { cleanupExpired, inlineDelivery } from "./artifacts.js";
 import { createNodeCodeExecutor } from "./code-node.js";
 import { createPinnedFetch } from "./external-node.js";
 import { enqueueMetadataRefresh, startMetadataJobs } from "./metadata-jobs.js";
@@ -35,7 +35,7 @@ if (process.argv.includes("--version")) {
     externalFetch: createPinnedFetch(),
     log: (event) => console.log(JSON.stringify(event)),
   };
-  if (config.ODOO_EXPORT_PROVIDER) {
+  if (config.ODOO_EXPORT_PROVIDER && !inlineDelivery(config)) {
     try {
       if (["r2", "s3"].includes(config.ODOO_EXPORT_PROVIDER) && !config.AWS_ACCESS_KEY_ID) {
         runtime.storage = createStorage(config, fetch, defaultProvider());
@@ -62,7 +62,7 @@ if (process.argv.includes("--version")) {
   http.listen(Number(config.PORT || 8000), config.HOST || "0.0.0.0");
   let sweeping = false;
   const sweep = async () => {
-    if (!config.ODOO_EXPORT_PROVIDER || sweeping) return;
+    if (!config.ODOO_EXPORT_PROVIDER || inlineDelivery(config) || sweeping) return;
     sweeping = true;
     try {
       await cleanupExpired(runtime);

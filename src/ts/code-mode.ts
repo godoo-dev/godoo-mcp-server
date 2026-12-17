@@ -2,7 +2,7 @@ import declarations from "godoo:sdk-declarations";
 import { EFFECTS, type Effect } from "@godoo-dev/client/effects";
 import { getSdkReference, SDK_REFERENCE } from "@godoo-dev/client/reference";
 import { z } from "zod";
-import { deliverArtifact } from "./artifacts.js";
+import { deliverArtifact, inlineDelivery } from "./artifacts.js";
 import { CODE_LIMITS, CODE_RPC_LIMITS } from "./code-contract.js";
 import { createCodeGate } from "./code-policy.js";
 import { PublicError } from "./errors.js";
@@ -75,7 +75,8 @@ async function routeResult(
   let error = "result_serialization_failed";
   try {
     const content = new TextEncoder().encode(JSON.stringify(result ?? null));
-    if (bound === null || content.byteLength <= bound)
+    // The engine already bounds final values; inline mode returns them whole.
+    if (bound === null || content.byteLength <= bound || inlineDelivery(runtime.config))
       return { ...envelope, result: result ?? null };
     error = "result_delivery_failed";
     return {

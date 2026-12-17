@@ -82,7 +82,8 @@ grants in `ODOO_CODE_POLICY`; no policy means no RPC authority. Guest code canno
 access credentials or grant itself writes. Inspect the returned ledger before
 following up on mutations; there is no automatic replay or multi-RPC rollback.
 See [Code Mode authorization, examples and limits](docs/api.md#server-side-code-mode).
-Final results use the same inline/private-storage delivery described below.
+Final results use the same inline/private-storage delivery described below,
+including operator inline delivery.
 
 ## Field audience metadata
 
@@ -125,8 +126,9 @@ The server does not load a `.env` file automatically.
 result exceeds `max_return_bytes` (default **500 UTF-8 JSON bytes**). Use `0` to
 always request a URL, or `null` to return the full result inline. Small inline
 results need no storage; an oversized result without working storage fails safely.
-Attachment bytes never pass through MCP JSON-RPC tool messages (direct HTTP
-attachment transfers use [WebDAV](#webdav-record-attachments)).
+Unless the operator selects inline delivery (below), attachment bytes never pass
+through MCP JSON-RPC tool messages (direct HTTP attachment transfers use
+[WebDAV](#webdav-record-attachments)).
 `attachments_download` uses this storage
 for nonempty attachments, returning a signed URL and file metadata, unless the
 caller supplies its own `upload_url`. `attachments_upload_prepare` issues a
@@ -135,8 +137,15 @@ takes its `upload_key`, or a caller-owned `source_url`. See
 [attachment transfers](docs/exports.md#attachment-transfers).
 
 `ODOO_ATTACHMENT_MAX_BYTES` bounds attachment transfers (default 100 MiB on Node,
-25 MiB on Workers, never above 100 MiB). `ODOO_UPLOAD_URL_TTL_MINUTES` sets the
-upload URL lifetime (default 15, range 1–60).
+25 MiB on Workers, never above 100 MiB).
+
+Behind an MCP client or gateway that stores binary and large tool results
+outside model context, set `ODOO_EXPORT_PROVIDER=inline` instead of a bucket.
+Results then come back in the tool result itself, up to
+`ODOO_ATTACHMENT_MAX_BYTES`; see [inline delivery](docs/exports.md#inline-delivery).
+
+`ODOO_UPLOAD_URL_TTL_MINUTES` sets the upload URL lifetime (default 15, range
+1–60).
 
 Caller-supplied URLs must be public HTTPS without credentials; private, loopback,
 link-local and internal addresses are refused and redirects are not followed.

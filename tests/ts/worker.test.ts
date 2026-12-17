@@ -237,7 +237,7 @@ describe("built native Cloudflare Worker", () => {
             },
           },
         },
-        ...["missing-signer", "s3-with-binding"].map((name) => ({
+        ...["missing-signer", "s3-with-binding", "inline-with-binding"].map((name) => ({
           config: {
             name,
             compatibilityDate: "2026-11-02",
@@ -262,7 +262,9 @@ describe("built native Cloudflare Worker", () => {
                     AWS_ACCESS_KEY_ID: { type: "text" as const, value: "disposable-access" },
                     AWS_SECRET_ACCESS_KEY: { type: "text" as const, value: "disposable-secret" },
                   }
-                : {}),
+                : name === "inline-with-binding"
+                  ? { ODOO_EXPORT_PROVIDER: { type: "text" as const, value: "inline" } }
+                  : {}),
             },
           },
           ...(name === "s3-with-binding"
@@ -587,6 +589,26 @@ describe("built native Cloudflare Worker", () => {
     expect(s3Uploads[0]?.authorization).toMatch(/^AWS4-HMAC-SHA256 /u);
     expect(s3Uploads[0]?.content).toContain("Native R2 résumé");
     const unusedBucket = await worker.getR2Bucket("EXPORTS", "s3-with-binding");
+    expect((await unusedBucket.list()).objects).toEqual([]);
+  });
+
+  it("returns results inline under an explicit inline provider despite an R2 binding", async () => {
+    const native = await worker.getWorker("inline-with-binding");
+    const exported = await value(
+      await native.fetch(
+        "https://mcp.test/mcp",
+        rpc(
+          "tools/call",
+          {
+            name: "record_search",
+            arguments: { model: "res.partner", fields: ["id", "name"], max_return_bytes: 0 },
+          },
+          upstreamUrl,
+        ),
+      ),
+    );
+    expect(object(object(exported.result).structuredContent)).toHaveProperty("records");
+    const unusedBucket = await worker.getR2Bucket("EXPORTS", "inline-with-binding");
     expect((await unusedBucket.list()).objects).toEqual([]);
   });
 

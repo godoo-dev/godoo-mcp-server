@@ -12,6 +12,7 @@ import {
 import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import debug from "debug";
 import { z } from "zod";
+import { InlineResource } from "./artifacts.js";
 import { getModelEntryFromCache } from "./catalog.js";
 import { codeJsonDepth } from "./code-json.js";
 import { codeReference, registerCodeMode } from "./code-mode.js";
@@ -235,6 +236,15 @@ export async function withOperation<T>(
 }
 
 function result(value: unknown) {
+  if (value instanceof InlineResource) {
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify(value.receipt) },
+        { type: "resource" as const, resource: value.resource },
+      ],
+      structuredContent: value.receipt,
+    };
+  }
   const structuredContent =
     typeof value === "string" ? { result: value } : (value as Record<string, unknown>);
   return {
