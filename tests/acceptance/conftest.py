@@ -45,9 +45,7 @@ STANDARD_MCP_HEADERS: dict[str, str] = {
 }
 
 
-def _server_environment(
-    artifact_store, port: int, code_policy: dict | None, webdav_mode: str | None = None
-) -> dict[str, str]:
+def _server_environment(artifact_store, port: int, code_policy: dict | None) -> dict[str, str]:
     environment = {
         key: value
         for key, value in os.environ.items()
@@ -57,8 +55,6 @@ def _server_environment(
     environment.update(HOST="127.0.0.1", PORT=str(port))
     if code_policy is not None:
         environment["ODOO_CODE_POLICY"] = json.dumps(code_policy)
-    if webdav_mode is not None:
-        environment["ODOO_WEBDAV_MODE"] = webdav_mode
     return environment
 
 
@@ -68,7 +64,6 @@ def _server_command(
     artifact_store,
     code_policy: dict | None,
     root: Path,
-    webdav_mode: str | None = None,
 ) -> list[str]:
     if not image:
         command = shlex.split(os.environ.get("MCP_SERVER_COMMAND", ""))
@@ -86,7 +81,6 @@ def _server_command(
         "HOST",
         "PORT",
         *(["ODOO_CODE_POLICY"] if code_policy is not None else []),
-        *(["ODOO_WEBDAV_MODE"] if webdav_mode is not None else []),
     ]:
         command += [
             "--env",
@@ -190,7 +184,6 @@ def mcp_process_factory(tmp_path: Path, artifact_store) -> Callable[..., Any]:
         name: str = "mcp-process",
         *,
         code_policy: dict | None = None,
-        webdav_mode: str | None = None,
     ):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
@@ -199,8 +192,8 @@ def mcp_process_factory(tmp_path: Path, artifact_store) -> Callable[..., Any]:
         root = Path(__file__).resolve().parents[2]
         image = os.environ.get("MCP_CANDIDATE_IMAGE")
         container = f"mcp-acceptance-{uuid.uuid4().hex}" if image else None
-        environment = _server_environment(artifact_store, port, code_policy, webdav_mode)
-        command = _server_command(image, container, artifact_store, code_policy, root, webdav_mode)
+        environment = _server_environment(artifact_store, port, code_policy)
+        command = _server_command(image, container, artifact_store, code_policy, root)
         docker = partial(_docker, environment)
 
         with log_path.open("wb") as log_file:

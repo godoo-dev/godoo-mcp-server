@@ -21,9 +21,8 @@ corepack pnpm build
 HOST=127.0.0.1 PORT=8000 corepack pnpm start
 ```
 
-The Streamable HTTP endpoint is `/mcp`, record attachments are served over
-WebDAV at `/webdav/<model>/<id>/`, and `/healthz` is an unauthenticated health
-check. Supply Odoo credentials on each MCP or WebDAV request, or set the
+The Streamable HTTP endpoint is `/mcp`, and `/healthz` is an unauthenticated health
+check. Supply Odoo credentials on each MCP request, or set the
 environment variables below before starting the server. The CLI also accepts
 `--version`.
 Package installation uses `npm install -g @godoo-dev/mcp-server`; confirm the selected
@@ -127,8 +126,7 @@ result exceeds `max_return_bytes` (default **500 UTF-8 JSON bytes**). Use `0` to
 always request a URL, or `null` to return the full result inline. Small inline
 results need no storage; an oversized result without working storage fails safely.
 Unless the operator selects inline delivery (below), attachment bytes never pass
-through MCP JSON-RPC tool messages (direct HTTP attachment transfers use
-[WebDAV](#webdav-record-attachments)).
+through MCP JSON-RPC tool messages.
 `attachments_download` uses this storage
 for nonempty attachments, returning a signed URL and file metadata, unless the
 caller supplies its own `upload_url`. `attachments_upload_prepare` issues a
@@ -185,93 +183,11 @@ URLs are reusable bearer links until expiry. Expiring a URL does not delete its
 object. See [private result delivery](docs/exports.md) for permissions, cleanup
 limits and download examples.
 
-## WebDAV record attachments
+## File access to Odoo records
 
-`/webdav/<model>/<id>/` exposes a single Odoo record's binary attachments over
-WebDAV on both Node and Cloudflare Workers, reusing the same `X-Odoo-*` headers
-(and `ODOO_*` environment fallbacks) and `ODOO_ATTACHMENT_MAX_BYTES` limit as
-`/mcp`.
-
-### Layout and methods
-
-- **Detached files:** `/webdav/<model>/<id>/<filename>` — binary
-  `ir.attachment` records on `(res_model, res_id)` with `res_field = false` not
-  linked to any visible `mail.message` on that record. Supports `OPTIONS`,
-  `PROPFIND` (`Depth: 0` or `1`; `infinity` is rejected with `403`), `GET`
-  (including `Range`), `HEAD`, and in RW mode `PUT`, `DELETE`, and free-name
-  `MOVE` within the same record's detached root.
-- **Chatter-linked files:**
-  `/webdav/<model>/<id>/<YYYY-MM-DD>-<mail.message.id>/<filename>` — grouped by
-  visible `mail.message` records that have binary attachments (empty messages
-  are omitted). Supports `OPTIONS`, `PROPFIND`, `GET`, `HEAD`, and in RW mode
-  `DELETE` (unlinks the `ir.attachment`, removing it from every message sharing
-  it). `PUT` and `MOVE` into or out of chatter directories are rejected.
-- **Collisions and timestamps:** unique names stay clean; colliding names within
-  the same bucket (or a detached file colliding with a chatter directory name)
-  are disambiguated with the attachment ID (`invoice (123).pdf`). `PROPFIND`
-  reads metadata only (never `datas`) and emits UTC `getlastmodified` and
-  `creationdate` from `ir.attachment` and `mail.message`.
-- **Unsupported mutations and concurrency:** `MKCOL` returns `403` when
-  attempting to create a new collection and `405` (with `Allow`) when the
-  target already exists. `MOVE` onto an occupied destination is rejected (`412`
-  for
-  `Overwrite: F`, `409` for `Overwrite: T`) rather than performing a non-atomic
-  delete+rename. `PUT` and `MOVE` also reject filenames that collide with
-  existing duplicate attachment base names (`409`). Because stock Odoo RPC runs
-  listing/lookup and write/rename as separate calls, concurrent writers outside
-  this request can still race between lookup and mutation.
-- **Odoo visibility note:** stock Odoo stores message-attachment links only on
-  `mail.message.attachment_ids`, which is filtered by the caller's Odoo user
-  visibility. An accessible attachment linked only to a message hidden from that
-  user appears under the detached root; Odoo's `ir.attachment` ACLs still govern
-  every read and write.
-
-### Read-only / read-write opt-in
-
-WebDAV is **read-only by default** (`ro`) and fails closed on invalid settings
-(`503` for invalid `ODOO_WEBDAV_MODE`, `400` for invalid `X-Odoo-Webdav-Mode`):
-
-| `ODOO_WEBDAV_MODE` (config/env) | `X-Odoo-Webdav-Mode` (header) | Effective mode |
-| --- | --- | --- |
-| unset / empty / `ro` | unset / `ro` / `rw` | `ro` (hard ceiling; header cannot escalate) |
-| `header` | unset / `ro` | `ro` |
-| `header` | `rw` | `rw` |
-| `rw` | unset / `rw` | `rw` |
-| `rw` | `ro` | `ro` |
-
-Enabling `ODOO_WEBDAV_MODE=header` or `ODOO_WEBDAV_MODE=rw` is an explicit
-operator choice. Restrict ingress to trusted callers or a gateway that strips
-and sets `X-Odoo-Webdav-Mode`, especially when fallback `ODOO_*` credentials are
-configured.
-
-### Mounting with `rclone`
-
-Read-only browsing example using custom headers (recommended default):
-
-```sh
-rclone lsf :webdav: \
-  --webdav-url http://127.0.0.1:8000/webdav/res.partner/42/ \
-  --webdav-headers "X-Odoo-Url,https://odoo.example,X-Odoo-Database,prod,X-Odoo-Username,alice,X-Odoo-Password,api-key"
-```
-
-When mounting (for example with `rclone mount` or `rclone serve nfs`), pass
-`--read-only` and set `--dir-cache-time` to `10s`–`30s`:
-
-```sh
-rclone mount :webdav: /mnt/odoo-partner-42 \
-  --read-only \
-  --dir-cache-time 30s \
-  --webdav-url http://127.0.0.1:8000/webdav/res.partner/42/ \
-  --webdav-headers "X-Odoo-Url,https://odoo.example,X-Odoo-Database,prod,X-Odoo-Username,alice,X-Odoo-Password,api-key"
-```
-
-- **Set `--dir-cache-time` to `10s`–`30s`:** each WebDAV HTTP request opens and
-  closes a stateless Odoo session, so very short cache windows (such as `250ms`)
-  generate frequent `PROPFIND` and authentication RPCs.
-- **RW mount caveat with `rclone`:** `rclone`'s generic WebDAV backend issues a
-  `DELETE` after a failed simple `PUT` (for example, an oversized overwrite or a
-  rejected `PUT` into a chatter directory where `DELETE` is allowed). Keep
-  mounts read-only unless writes are specifically needed.
+Use the [godoo-rclone backend](https://github.com/godoo-dev/godoo-rclone)
+to access record attachments as files. To serve them over WebDAV, run
+`rclone serve webdav` with an rclone build that includes the backend.
 
 ## Use and develop
 

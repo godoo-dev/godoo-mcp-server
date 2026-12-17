@@ -171,8 +171,10 @@ of the file in memory; on Workers (128 MiB isolates) set
 ## Attachment transfers
 
 With managed storage, attachment bytes never pass through MCP JSON-RPC tool
-messages in either direction (direct HTTP byte transfers use the separate
-`/webdav/<model>/<id>/` endpoint). `ODOO_ATTACHMENT_MAX_BYTES` bounds every attachment transfer: default
+messages in either direction. For file access to Odoo records, use the
+[godoo-rclone backend](https://github.com/godoo-dev/godoo-rclone).
+
+`ODOO_ATTACHMENT_MAX_BYTES` bounds every MCP attachment transfer: default
 100 MiB on Node and 25 MiB on Workers, and never above the 100 MiB artifact
 limit.
 

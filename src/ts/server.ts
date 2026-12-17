@@ -21,7 +21,6 @@ import { guidance, guidanceIndex } from "./guidance.js";
 import contracts from "./tool-contracts.json" with { type: "json" };
 import { registerTools, validateModelCallArguments } from "./tools.js";
 import type { Credentials, Operation, Runtime, ToolArguments, ToolHandler } from "./types.js";
-import { handleWebdav } from "./webdav.js";
 
 declare const __VERSION__: string;
 export const version = typeof __VERSION__ === "undefined" ? "0.3.1" : __VERSION__;
@@ -532,9 +531,6 @@ export function createHandler(runtime: Runtime) {
       maxRequestBodySize: 150 * 1024 * 1024,
     },
   );
-  function isWebdav(pathname: string): boolean {
-    return pathname === "/webdav" || pathname.startsWith("/webdav/");
-  }
   async function routeMcp(
     request: Request,
     headers: Headers,
@@ -560,8 +556,6 @@ export function createHandler(runtime: Runtime) {
     if (url.pathname === "/healthz") return Response.json({ status: "ok" });
     if (Array.isArray(credentials))
       return Response.json({ error: "missing_credentials", missing: credentials }, { status: 401 });
-    if (isWebdav(url.pathname))
-      return handleWebdav(request, { ...runtime, signal }, credentials, withOperation);
     if (url.pathname === "/mcp/")
       return new Response(null, { status: 307, headers: { location: "/mcp" } });
     if (url.pathname !== "/mcp") return new Response("Not Found", { status: 404 });
