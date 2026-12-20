@@ -29,6 +29,7 @@ async def property_project(odoo_harness):
             "count",
             "notes",
             "approved",
+            "verified",
             "day",
             "when",
             "owner",
@@ -49,6 +50,7 @@ async def property_project(odoo_harness):
         {"name": keys["count"], "string": "Count", "type": "integer"},
         {"name": keys["notes"], "string": "Notes", "type": "char", "default": "Default note"},
         {"name": keys["approved"], "string": "Approved", "type": "boolean", "default": True},
+        {"name": keys["verified"], "string": "Verified", "type": "boolean"},
         {"name": keys["day"], "string": "Day", "type": "date"},
         {"name": keys["when"], "string": "When", "type": "datetime"},
         {"name": keys["owner"], "string": "Owner", "type": "many2one", "comodel": "res.partner"},
@@ -125,6 +127,7 @@ async def test_sdk_friendly_create_and_independent_readback(
             "count": 0,
             "notes": "",
             "approved": False,
+            "verified": False,
             "day": "2026-10-30",
             "when": "2026-10-30 12:30:00",
             "owner": project["partner_id"],
@@ -208,9 +211,6 @@ async def test_sdk_friendly_create_and_independent_readback(
                     },
                 )
             ).structured_content
-            # Independently verify sparse create effects. Odoo19 can omit value
-            # for untouched properties; the supplier's friendly-read limitation
-            # is tracked separately in #32. Full friendly readback is above.
             raw = (await client.read("project.task", result["id"], ["task_properties"]))[0]
             public_raw = (
                 await sdk.call_tool(
@@ -236,6 +236,54 @@ async def test_sdk_friendly_create_and_independent_readback(
                     assert actual == keys[expected_value]
                 else:
                     assert actual == expected_value
+
+            schema = await sdk.call_tool(
+                "discovery_get_fields", {"model": "project.task", "record_id": result["id"]}
+            )
+            assert schema.structured_content["properties"] == discovered["properties"]
+            assert stored[keys["verified"]] is None or stored[keys["verified"]] is False
+            sparse = {
+                "count": changes.get("count"),
+                "verified": stored[keys["verified"]],
+                "day": None,
+                "when": None,
+                "owner": None,
+                "reviewers": [],
+                "channels": [],
+                **expected_defaults,
+            }
+            read_args = {
+                "model": "project.task",
+                "ids": [result["id"]],
+                "fields": ["properties.task_properties"],
+                "max_return_bytes": None,
+            }
+            before = await sdk.call_tool("record_read", read_args)
+            assert (
+                before.structured_content["records"][0]["properties"]["task_properties"] == sparse
+            )
+            updated = await sdk.call_tool(
+                "record_update",
+                {
+                    "model": "project.task",
+                    "ids": [result["id"]],
+                    "properties": {"task_properties": {"day": "2026-10-30"}},
+                },
+            )
+            assert updated.structured_content["success"] is True
+            updated_raw = (await client.read("project.task", result["id"], ["task_properties"]))[0]
+            assert {
+                entry["name"] for entry in updated_raw["task_properties"] if "value" not in entry
+            } == {
+                entry["name"]
+                for entry in raw["task_properties"]
+                if "value" not in entry and entry["name"] != keys["day"]
+            }
+            after = await sdk.call_tool("record_read", read_args)
+            assert after.structured_content["records"][0]["properties"]["task_properties"] == {
+                **sparse,
+                "day": "2026-10-30",
+            }
 
         rejected_marker = f"Rejected create {uuid.uuid4().hex}"
         for ordinary, changes in (

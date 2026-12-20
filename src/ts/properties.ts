@@ -186,7 +186,6 @@ class Names {
   decode(name: string, value: unknown): unknown {
     const definition = this.definition(name);
     if (!kinds.has(definition.kind)) changed();
-    if (value === null && definition.kind === "boolean") return false;
     if (value === null || (value === false && definition.kind !== "boolean"))
       return multiKind(definition.kind) ? [] : null;
     if (choiceKind(definition.kind)) return decodeChoices(definition, value);
@@ -376,23 +375,25 @@ function currentEntries(names: Names, raw: unknown): Map<string, PropertyObject>
   }
   return entries;
 }
-function validateCurrent(names: Names, raw: unknown): PropertyObject {
+function validateCurrent(names: Names, raw: unknown) {
   const entries = currentEntries(names, raw);
+  const omitted: string[] = [];
   const result: PropertyObject = {};
   for (const [name, definition] of names.definitions) {
     const item = entries.get(definition.id);
     if (
       !item ||
-      !Object.hasOwn(item, "value") ||
       item.type !== definition.kind ||
       (item.comodel || undefined) !== definition.comodel
     )
       changed();
-    result[name] = names.decode(name, item.value);
+    const present = Object.hasOwn(item, "value");
+    result[name] = names.decode(name, present ? item.value : null);
+    if (!present) omitted.push(name);
     entries.delete(definition.id);
   }
   if (entries.size) changed();
-  return result;
+  return { values: result, omitted };
 }
 async function recordContainer(
   client: OdooClient,
@@ -401,7 +402,7 @@ async function recordContainer(
   container: string,
   info: PropertyObject,
   ordinary: string[] = [],
-): Promise<{ names: Names; values: PropertyObject; row: PropertyObject }> {
+) {
   if (!nonempty(info.definition_record)) changed();
   const rows = await client.read(
     model,
@@ -412,7 +413,7 @@ async function recordContainer(
   const row = rows[0];
   if (!row || row.id !== id) changed();
   const names = await namesFor(client, model, container, relationId(row[info.definition_record]));
-  return { names, values: validateCurrent(names, row[container]), row };
+  return { names, ...validateCurrent(names, row[container]), row };
 }
 
 export async function discover(
@@ -590,13 +591,19 @@ export async function prepareUpdate(
     rejectRaw(fields, values);
     const result = structuredClone(values);
     for (const [container, patch] of Object.entries(properties)) {
-      const { names, values: current } = await recordContainer(
+      const {
+        names,
+        values: current,
+        omitted,
+      } = await recordContainer(
         client,
         model,
         recordId,
         container,
         containerInfo(fields, container),
       );
+      // Keep untouched omissions out of the replacement instead of writing explicit clears.
+      for (const name of omitted) delete current[name];
       result[container] = { ...encodePatch(names, current), ...encodePatch(names, patch) };
     }
     return result;
