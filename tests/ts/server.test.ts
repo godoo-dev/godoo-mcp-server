@@ -86,6 +86,49 @@ describe("public MCP contract", () => {
     }
     await handler.close();
   });
+  it("searches users by a name domain and rejects a top-level name before authentication", async () => {
+    const name = "users_search_users";
+    const domain = [["name", "ilike", "Example"]];
+    const users = [{ id: 7, name: "Example User" }];
+    const signals: (AbortSignal | undefined)[] = [];
+    let search: unknown[] | undefined;
+    const handler = createHandler({
+      config: {},
+      fetch: odooFetch((body) => {
+        search = body.params.args.slice(3);
+        return users;
+      }, signals),
+    });
+    const listing = await rpcValue(await handler.fetch(rpcRequest("tools/list")));
+    const tool = listing.result.tools.find((item: { name: string }) => item.name === name);
+    expect(tool.description).toMatch(/domain/i);
+    expect(tool.inputSchema.additionalProperties).toBe(false);
+    expect(Object.keys(tool.inputSchema.properties).sort()).toEqual([
+      "domain",
+      "fields",
+      "limit",
+      "offset",
+    ]);
+
+    const invalid = await rpcValue(
+      await handler.fetch(rpcRequest("tools/call", { name, arguments: { name: "Example" } })),
+    );
+    expect(invalid.result.isError).toBe(true);
+    expect(invalid.result.content[0].text).toMatch(/\bname\b/);
+    expect(signals).toHaveLength(0);
+
+    const valid = await rpcValue(
+      await handler.fetch(rpcRequest("tools/call", { name, arguments: { domain } })),
+    );
+    expect(valid.result.structuredContent).toEqual({ users, count: 1 });
+    expect(search).toEqual([
+      "res.users",
+      "search_read",
+      [domain],
+      expect.objectContaining({ limit: 80, offset: 0 }),
+    ]);
+    await handler.close();
+  });
   it("serves every guidance topic identically through resources and tools without Odoo", async () => {
     const handler = createHandler({
       config: {},
@@ -404,7 +447,7 @@ const operationCreds = {
   password: "private-secret",
 };
 function odooFetch(
-  result: (body: { params: { service: string } }) => unknown,
+  result: (body: { params: { service: string; args: unknown[] } }) => unknown,
   signals: (AbortSignal | undefined)[] = [],
 ): typeof fetch {
   return async (_input, init) => {
