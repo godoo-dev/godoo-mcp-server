@@ -18,7 +18,7 @@ node --test .github/testing/candidate.test.mjs
 adds Ruff format and lint for `tests/acceptance`. Complexity is blocking: Biome
 `noExcessiveCognitiveComplexity` at its default 15, Ruff `C901` at 10.
 `just setup-nav` sets up semantic navigation (Claude Code TypeScript LSP plugin,
-Serena for Codex); see the verification skill.
+Serena for Codex).
 Tests cover public schemas, friendly properties, storage signatures and rollback,
 request isolation and the actual built Worker in Miniflare without `nodejs_compat`.
 `just r2` selects storage/artifact/native Worker checks. OpenSSL is required by
@@ -59,9 +59,8 @@ The candidate manifest records version, lock and tool identities, and bundle,
 tarball and image hashes; later source changes invalidate it, and release
 promotion uses only the candidate built from the selected tagged commit. Stage
 commands live in `justfile`; compiler, fixture and candidate support lives under
-`.github/`. See [mcp-verification](../.agents/skills/mcp-verification/SKILL.md)
-for choosing a tier, focused HTTP diagnosis and cleanup. Never prune the shared
-Docker daemon or delete another run's resources.
+`.github/`. Never prune the shared Docker daemon or delete another run's
+resources.
 
 ## Guidance workflow acceptance
 
@@ -101,10 +100,10 @@ No model subscription or real Odoo credentials are needed for required CI.
 | `.github/build/` | Runtime bundling, guest SDK assets and WASM metering |
 | `justfile`, `.github/workflows/` | Check and stage commands, and CI orchestration |
 
-Adding a guidance file alone does not expose it. Use the
-[authoring procedure](../.agents/skills/mcp-guidance-authoring/SKILL.md) and preserve
-its manifest, package paths, provenance and distinct documentation license.
-Repository maintenance skills are not served to consumers.
+Adding a guidance file alone does not expose it: a topic also needs an entry in
+the manifest in `src/ts/guidance.ts` and a link from the bundle entrypoint.
+Preserve the manifest, package paths, provenance and distinct documentation
+license.
 
 ## Packaging and client dependency
 
@@ -157,12 +156,13 @@ No merge or passing check grants publication, deployment or business-write autho
 
 `main` remains the sole long-lived integration/release branch. Feature PRs target
 main. Preserve unique, dirty, active and ambiguous worktrees; release cleanup needs
-separate authority and inspection. Retain work and deferred observations through
-[mcp-capture](../.agents/skills/mcp-capture/SKILL.md); project knowledge and its
-placement use [mcp-docs](../.agents/skills/mcp-docs/SKILL.md).
+separate authority and inspection. Maintainers keep work and deferred
+observations in the development hub this project is developed from, through that
+hub's capture procedure; bug reports and requests from outside belong in this
+repository's issues. [Ownership](ownership.md) says where project knowledge
+belongs.
 
-Local `.mafe-si.toml` (machine-specific agent bindings) and `.scratch/` (agent
-working material) are git-ignored.
+`.scratch/` (agent working material) is git-ignored.
 
 ## Code Mode build and verification
 

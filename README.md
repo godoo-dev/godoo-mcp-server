@@ -6,10 +6,13 @@ guidance. The TypeScript server uses `@godoo-dev/client` and each caller's Odoo 
 
 This is the operational Odoo MCP. The commercial OAuth/SSO gateway is a separate product.
 The public [organization overview](https://github.com/godoo-dev/.github/blob/main/profile/README.md)
-describes the product family. This repository owns its source, documentation and
-[GitHub work](https://github.com/godoo-dev/godoo-mcp-server/issues); see
-[project ownership](docs/ownership.md). Normal use does not require fetching the
+describes the product family. This repository owns its source and documentation;
+see [project ownership](docs/ownership.md). Normal use does not require fetching the
 organization overview.
+
+Report bugs and requests in this repository's
+[issues](https://github.com/godoo-dev/godoo-mcp-server/issues). Pull requests
+are not accepted; only collaborators can open them.
 
 ## Run from source
 
@@ -48,7 +51,7 @@ enforce identity and replace caller-supplied credential headers.
 
 `HOST` defaults to `0.0.0.0` and `PORT` to `8000`. The [Dockerfile](Dockerfile)
 installs the candidate npm tarball and runs as a non-root user. Use the
-[native candidate checks](docs/development.md#native-candidate-checks) to prepare its
+[full check](docs/development.md#full-check) to prepare its
 build context. Its health check probes port 8000;
 configure a matching probe when overriding the container port.
 
@@ -201,10 +204,6 @@ to access record attachments as files. To serve them over WebDAV, run
   [MIS Builder](src/godoo_mcp_server/skills/oca/mis-builder.md) for inspecting
   installed schemas, making scoped changes and checking their outcomes.
 - [Guidance provenance](src/godoo_mcp_server/skills/PROVENANCE.md): adapted sources and licensing.
-- [Maintainer skills](.agents/skills/): [verification](.agents/skills/mcp-verification/SKILL.md),
-  [consumer guidance authoring](.agents/skills/mcp-guidance-authoring/SKILL.md),
-  [knowledge placement and docs](.agents/skills/mcp-docs/SKILL.md) and
-  [work capture](.agents/skills/mcp-capture/SKILL.md). These are not served to MCP consumers.
 - [Changelog](CHANGELOG.md) and [license](LICENSE).
 
 Tool annotations are hints, not write permission. Guidance cannot override client

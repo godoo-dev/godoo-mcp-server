@@ -36,6 +36,9 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable
 
 
+DOCKER_LIFECYCLE_TIMEOUT = 90
+
+
 # Standard MCP headers required for every MCP request.
 # Redefined here to avoid conftest import-chain issues — same values as tests/conftest.py.
 STANDARD_MCP_HEADERS: dict[str, str] = {
@@ -91,7 +94,7 @@ def _server_command(
     return [*command, image]
 
 
-async def _docker(environment: dict[str, str], *arguments) -> str:
+async def _docker(environment: dict[str, str], *arguments, timeout: int = 30) -> str:
     result = await asyncio.to_thread(
         subprocess.run,
         ["docker", *arguments],
@@ -99,7 +102,7 @@ async def _docker(environment: dict[str, str], *arguments) -> str:
         capture_output=True,
         text=True,
         env=environment,
-        timeout=30,
+        timeout=timeout,
     )
     return result.stdout.strip()
 
@@ -159,20 +162,23 @@ async def _verify_local_version(
 
 
 async def _stop_server(process, container: str | None) -> None:
-    if container:
-        await asyncio.to_thread(
-            subprocess.run,
-            ["docker", "rm", "-f", container],
-            capture_output=True,
-            timeout=15,
-        )
-    if process is not None and process.returncode is None:
-        process.terminate()
-        try:
-            await asyncio.wait_for(process.wait(), timeout=5)
-        except TimeoutError:
-            process.kill()
-            await process.wait()
+    try:
+        if container:
+            await asyncio.to_thread(
+                subprocess.run,
+                ["docker", "rm", "-f", container],
+                check=True,
+                capture_output=True,
+                timeout=DOCKER_LIFECYCLE_TIMEOUT,
+            )
+    finally:
+        if process is not None and process.returncode is None:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), timeout=5)
+            except TimeoutError:
+                process.kill()
+                await process.wait()
 
 
 @pytest.fixture
@@ -200,7 +206,7 @@ def mcp_process_factory(tmp_path: Path, artifact_store) -> Callable[..., Any]:
             process = None
             try:
                 if image:
-                    await docker(*command[1:])
+                    await docker(*command[1:], timeout=DOCKER_LIFECYCLE_TIMEOUT)
                     # docker cp streams the certificate through the CLI, so the
                     # daemon need not see the runner's filesystem (including act).
                     await docker(
