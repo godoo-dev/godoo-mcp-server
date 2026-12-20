@@ -593,7 +593,7 @@ describe("friendly property contracts through the published client scope", () =>
     expect((await readProperties(memory.client, model, [43], [`properties.${field}`]))[0]).toEqual({
       id: 43,
       properties: {
-        [field]: { due: "2026-10-30", started: "2026-10-30T12:30:45.123+02:00", enabled: false },
+        [field]: { due: "2026-10-30", started: "2026-10-30T12:30:45.123+02:00", enabled: null },
       },
     });
     for (const due of ["20261030", "2026-W44-5", "2026W445"]) {
@@ -753,6 +753,33 @@ describe("friendly property characterization", () => {
     ]);
   });
 
+  it("normalizes omitted values but only writes them when patched", async () => {
+    const entries = scoped([
+      definition("b", "Enabled", "boolean"),
+      definition("t", "Tags", "tags"),
+      definition("m", "Many", "many2many", { comodel: "res.partner" }),
+      definition("d", "Day", "date"),
+      definition("n", "Count", "integer"),
+      definition("f", "Flag", "boolean"),
+    ]);
+    const values = entries.map((entry) => {
+      if (entry.name === "n") return { ...entry, value: 0 };
+      if (entry.name === "f") return { ...entry, value: false };
+      return entry;
+    });
+    expect(await readContainer(values)).toEqual([
+      {
+        id: 43,
+        properties: {
+          [field]: { enabled: null, tags: [], many: [], day: null, count: 0, flag: false },
+        },
+      },
+    ]);
+    expect(
+      await prepareUpdate(memory.client, model, 43, { [field]: { enabled: true } }, {}),
+    ).toEqual({ [field]: { b: true, n: 0, f: false } });
+  });
+
   it("decodes relation display tuples with null or false names", async () => {
     scoped([
       definition("o", "One", "many2one", { comodel: "res.partner" }),
@@ -788,7 +815,8 @@ describe("friendly property characterization", () => {
         { name: "c", type: "char", value: "" },
       ],
     ],
-    ["missing value", [{ name: "c", type: "char" }]],
+    ["omitted with changed type", [{ name: "c", type: "integer" }]],
+    ["omitted with changed comodel", [{ name: "c", type: "char", comodel: "res.partner" }]],
     ["comodel mismatch", [{ name: "c", type: "char", comodel: "res.partner", value: "" }]],
     ["wrong scalar", [{ name: "c", type: "char", value: 1 }]],
   ])("rejects malformed current values: %s", async (_label, values) => {

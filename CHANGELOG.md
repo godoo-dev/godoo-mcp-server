@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Friendly reads and updates accept unset properties when Odoo 19 returns a
+  matching property entry without a `value` key.
+
 ### Removed
 
 - **Breaking:** Removed `/webdav` on Node and Cloudflare Workers, including
