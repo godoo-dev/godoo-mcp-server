@@ -35,7 +35,6 @@ export type RefreshResult = { status: "queued" | "already-queued" };
 export interface AudienceRuntime {
   matches(credentials: Credentials, authenticatedDatabase: string | undefined): boolean;
   read(): AudienceSnapshot;
-  enqueue(signal?: AbortSignal): Promise<RefreshResult>;
 }
 
 export function targetUrl(value: string): string | undefined {
@@ -56,7 +55,7 @@ export function targetUrl(value: string): string | undefined {
   }
 }
 
-export function audienceBinding(operation: Operation): AudienceRuntime | undefined {
+function audienceBinding(operation: Operation): AudienceRuntime | undefined {
   const runtime = operation.runtime.audience;
   if (runtime?.matches(operation.creds, operation.client.getSession()?.db)) return runtime;
 }

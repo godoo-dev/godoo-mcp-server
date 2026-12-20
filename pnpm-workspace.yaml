@@ -8,6 +8,5 @@ minimumReleaseAgeExclude:
   - '@cloudflare/workers-types@5.20261102.1'
   - miniflare@5.20261101.0-beta
   - wrangler@4.156.1
-  - '@godoo-dev/client@0.10.0'
-  - '@godoo-dev/introspection@0.3.1'
+  - '@godoo-dev/client@0.11.0'
   - '@godoo-dev/testcontainers@1.1.0'

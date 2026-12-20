@@ -20,17 +20,7 @@ import { parseArgs } from "node:util";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const SUITES = ["source", "installed", "image"];
-const BUNDLES = [
-  "index.mjs",
-  "index-node.mjs",
-  "node.mjs",
-  "worker.mjs",
-  "quickjs.wasm",
-  "code-node.mjs",
-  "code-node-isolate.mjs",
-  "quickjs-metering.json",
-  "code-LICENSES.txt",
-];
+const BUNDLES = ["index.mjs", "index-node.mjs", "node.mjs", "worker.mjs"];
 
 function output(command, args, options = {}) {
   return execFileSync(command, args, { cwd: ROOT, encoding: "utf8", ...options }).trim();
@@ -398,7 +388,6 @@ export function packCandidate(directory, sourceRef = "local", evidence) {
     throw new Error("Expected one packed candidate");
   const packageFile = join(directory, packed[0].filename);
   copyFileSync(join(ROOT, "dist/worker.mjs"), join(directory, "worker.mjs"));
-  copyFileSync(join(ROOT, "dist/quickjs.wasm"), join(directory, "quickjs.wasm"));
   const packageMetadata = installCandidate(directory, packageFile);
   if (JSON.stringify(sourceIdentity()) !== JSON.stringify(source))
     throw new Error("Source changed while building/testing candidate");

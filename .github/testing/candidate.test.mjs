@@ -60,15 +60,7 @@ function fixture(t) {
   );
   writeFileSync(join(staging, "package/dist/node.mjs"), "console.log('node fixture');");
   writeFileSync(join(staging, "package/dist/index.mjs"), "export const fixture = true;");
-  writeFileSync(join(staging, "package/dist/quickjs.wasm"), new Uint8Array([0, 97, 115, 109]));
-  for (const name of [
-    "index-node.mjs",
-    "code-node.mjs",
-    "code-node-isolate.mjs",
-    "code-LICENSES.txt",
-  ])
-    writeFileSync(join(staging, "package/dist", name), "export const fixture = true;");
-  writeFileSync(join(staging, "package/dist/quickjs-metering.json"), "{}");
+  writeFileSync(join(staging, "package/dist/index-node.mjs"), "export const fixture = true;");
   execFileSync("git", ["init", "-q", "--initial-branch=main"], { cwd: root });
   execFileSync("git", ["config", "core.hooksPath", "/dev/null"], { cwd: root });
   execFileSync("git", ["add", "."], { cwd: root });
@@ -103,17 +95,10 @@ function fixture(t) {
     package: fileRecord(join(candidateDirectory, "package.tgz")),
     worker: fileRecord(join(candidateDirectory, "worker.mjs")),
     bundles: Object.fromEntries(
-      [
-        "index.mjs",
-        "index-node.mjs",
-        "node.mjs",
-        "worker.mjs",
-        "quickjs.wasm",
-        "code-node.mjs",
-        "code-node-isolate.mjs",
-        "quickjs-metering.json",
-        "code-LICENSES.txt",
-      ].map((name) => [name, sha256(join(staging, "package/dist", name))]),
+      ["index.mjs", "index-node.mjs", "node.mjs", "worker.mjs"].map((name) => [
+        name,
+        sha256(join(staging, "package/dist", name)),
+      ]),
     ),
   };
   const save = () =>

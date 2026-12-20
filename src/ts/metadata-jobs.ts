@@ -55,10 +55,9 @@ async function paths(directory: string | undefined): Promise<Paths> {
   };
 }
 
-async function enqueue(pending: string, signal?: AbortSignal): Promise<RefreshResult> {
-  signal?.throwIfAborted();
+async function enqueue(pending: string): Promise<RefreshResult> {
   try {
-    await writeFile(pending, "", { flag: "wx", mode: 0o600, signal });
+    await writeFile(pending, "", { flag: "wx", mode: 0o600 });
     return { status: "queued" };
   } catch (error) {
     if (code(error) === "EEXIST") return { status: "already-queued" };
@@ -236,7 +235,6 @@ export async function startMetadataJobs(
         manifest: saved,
       };
     },
-    enqueue: (signal) => enqueue(queue.pending, signal),
   };
   return {
     audience,

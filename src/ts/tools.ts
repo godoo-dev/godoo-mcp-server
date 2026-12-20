@@ -1,4 +1,11 @@
-import { type Domain, formatRecordUrl } from "@godoo-dev/client";
+import {
+  type Domain,
+  documentRead,
+  documentSave,
+  documentSchema,
+  documentSearchRead,
+  formatRecordUrl,
+} from "@godoo-dev/client";
 import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import {
@@ -199,6 +206,59 @@ export function registerTools({ register }: Registration): void {
       handler(args as z.output<z.ZodObject<Shape>>, operation),
     );
   }
+
+  // atlas: base/web-document-read-save
+  const document = { model: z.string(), specification: object.optional() };
+  add("document_read", { ...document, ids: ids.min(1) }, async (args, { client }) => ({
+    records: await documentRead(client, args.model, args.ids, {
+      specification: args.specification,
+    }),
+  }));
+  add(
+    "document_search_read",
+    { ...document, domain, limit, offset, order: z.string().optional() },
+    async ({ model, domain, ...options }, { client }) =>
+      documentSearchRead(client, model, (domain ?? []) as Domain, options),
+  );
+  add(
+    "document_schema",
+    {
+      model: z.string(),
+      depth: z.literal([0, 1, 2]).default(0),
+      detail: z.enum(["basic", "full"]).default("basic"),
+    },
+    async ({ model, ...options }, op) => {
+      const schema = await documentSchema(op.client, model, options);
+      return {
+        ...schema,
+        ...audienceAnnotations(op, model, Object.keys(schema.fields), "discovery"),
+      };
+    },
+  );
+  add(
+    "document_save",
+    {
+      ...document,
+      id: z.number().int().positive().optional(),
+      values: object,
+      validate: z.boolean().default(true),
+    },
+    async ({ model, values, ...options }, op) => {
+      // The helper may read several schemas before it dispatches the mutation.
+      const records = await documentSave(
+        {
+          call(model, method, args, kwargs, options) {
+            if (method === "web_save") op.markWrite();
+            return op.client.call(model, method, args, kwargs, options);
+          },
+        },
+        model,
+        values,
+        options,
+      );
+      return { records, ...audienceAnnotations(op, model, Object.keys(values), "write") };
+    },
+  );
 
   add("users_whoami", {}, async (_args, { client, creds }) => ({
     uid: client.getSession()?.uid,

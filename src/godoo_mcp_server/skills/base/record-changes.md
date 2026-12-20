@@ -31,6 +31,26 @@ operation: a field update may fit the request but does not invoke every overridd
 `toggle_active` workflow. Do not substitute an unrequested archive for deletion.
 Choose the supported business operation when generic CRUD omits its effects.
 
+## Read or save a document
+
+<!-- atlas: base/web-document-read-save -->
+
+When a record and its lines must change together, use one `document_save`.
+Separate tool calls have no shared rollback.
+
+1. Check `document_schema(model=...)` for the caller's fields. Increase `depth`
+   to 1 only when you need related fields. If the target field is missing or
+   readonly, resolve that before writing. Leave validation on.
+2. Use `document_search_read` to locate the record or `document_read` with
+   `ids` to inspect it. Keep the inline result small with a `specification`
+   such as `{"name":{},"child_ids":{"fields":{"name":{}}}}`. A row with
+   only an ID can mean a nested limit omitted its fields.
+3. Pass the existing record's `id` for an update. Omit it only for a create.
+   For example, to add one new child without replacing existing contacts,
+   include `{"child_ids":{"$commands":[{"op":"create","values":{"name":"Child"}}]}}`
+   in `values`. Use the same specification to check the saved result.
+   After a lost reply, read back before retrying to avoid duplicate children.
+
 ## Relation commands
 
 <!-- atlas: base/relations-rpc-commands -->

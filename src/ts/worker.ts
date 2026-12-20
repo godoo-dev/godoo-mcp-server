@@ -1,5 +1,4 @@
 import { cleanupExpired, WORKER_ATTACHMENT_MAX_BYTES } from "./artifacts.js";
-import { executeCode } from "./code-engine.js";
 import { defaultExternalFetch } from "./external-url.js";
 import { createHandler } from "./server.js";
 import { createR2Storage, createStorage, type R2BucketLike } from "./storage.js";
@@ -15,7 +14,6 @@ function runtime(env: WorkerEnv): Runtime {
   );
   const result: Runtime = {
     config,
-    executeCode,
     externalFetch: defaultExternalFetch,
     // Workers cannot pin DNS answers: caller URLs get hostname/IP-literal checks and no redirects.
     attachmentMaxBytesDefault: WORKER_ATTACHMENT_MAX_BYTES,
