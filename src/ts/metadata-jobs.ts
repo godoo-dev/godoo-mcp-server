@@ -166,7 +166,7 @@ export async function startMetadataJobs(
   const controller = new AbortController();
   let saved: AudienceManifest | undefined;
   let checkedAt: number | undefined;
-  let unchanged = false;
+  let scanFailed = false;
   try {
     const manifest = await readSnapshot(queue.snapshot);
     if (matches(manifest, target)) saved = manifest;
@@ -174,28 +174,28 @@ export async function startMetadataJobs(
     if (code(error) !== "ENOENT") log?.({ event: "metadata_snapshot_unavailable" });
   }
 
-  // Only a requested refresh publishes a new artifact. Freshness checks are in memory
-  // because a restarted server has to confirm the target UUID before using the file.
   async function verify(manifest: AudienceManifest, queued: boolean): Promise<void> {
-    if (queued) {
-      await saveSnapshot(queue.snapshot, manifest);
-      saved = manifest;
-    } else if (saved?.target.uuid !== manifest.target.uuid) {
+    // A failed write must never leave evidence from a replaced database available.
+    if (saved && saved.target.uuid !== manifest.target.uuid) {
       saved = undefined;
       await rm(queue.snapshot, { force: true });
     }
-    unchanged = saved?.fingerprint === manifest.fingerprint;
+    if (queued || saved?.fingerprint !== manifest.fingerprint || !(await present(queue.snapshot))) {
+      await saveSnapshot(queue.snapshot, manifest);
+      saved = manifest;
+    }
+    scanFailed = false;
     checkedAt = Date.now();
   }
 
-  let lastRun = 0;
+  let lastRun = -Infinity;
   let active = false;
   async function scan(queued: boolean): Promise<void> {
     lastRun = Date.now();
     try {
       await verify(await generate(target, controller.signal), queued);
     } catch (error) {
-      unchanged = false;
+      scanFailed = true;
       if (!controller.signal.aborted) {
         log?.({
           event: "metadata_scan_failed",
@@ -212,7 +212,7 @@ export async function startMetadataJobs(
     active = true;
     try {
       const queued = await claim(queue);
-      if (queued || (saved && Date.now() - lastRun >= checkEvery)) await scan(queued);
+      if (queued || Date.now() - lastRun >= checkEvery) await scan(queued);
     } catch {
       log?.({ event: "metadata_queue_unavailable" });
     } finally {
@@ -232,7 +232,7 @@ export async function startMetadataJobs(
       if (!saved || checkedAt === undefined) return { status: "unavailable" };
       const age = Date.now() - checkedAt;
       return {
-        status: unchanged && age >= 0 && age < expireAfter ? "fresh" : "stale",
+        status: !scanFailed && age >= 0 && age < expireAfter ? "fresh" : "stale",
         manifest: saved,
       };
     },
