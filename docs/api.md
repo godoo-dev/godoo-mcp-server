@@ -389,6 +389,12 @@ Successful `record_create` and `record_update` calls add advisory
 names the rendering view and marks any template and ORM group conditions.
 A task write also reports `audience.status` if the manifest is stale or unavailable.
 
+After a restart, evidence stays `unavailable` until the scanner verifies the
+database UUID. If a later scan fails or the last successful check is at least
+ten minutes old, previously verified evidence is `stale`. When the scanner
+detects a different database UUID, the server stops using the old evidence
+even if it cannot save the replacement.
+
 Coverage is limited to curated expressions on Odoo 18 task token pages, including
 the task body and link preview. Token exposure can apply to employee-only
 projects. Anonymous access without a token, tracked fields, attachments,

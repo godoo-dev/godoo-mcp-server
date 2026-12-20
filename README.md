@@ -92,7 +92,8 @@ including operator inline delivery.
 The Node server uses a matching `@godoo-dev/introspection` build that provides
 `odoo-introspect audience-manifest`. A locally packed build works in a
 container with the package installed. Configure one Node server per private
-persistent directory:
+persistent directory. With all of the following settings, the server scans on
+startup and every five minutes using only the dedicated scanner login.
 
 | Environment variable | Value |
 | --- | --- |
@@ -105,7 +106,13 @@ Store the scanner credential in deployment secrets. Stock Odoo Settings grants
 these reads alongside broader access. Keep the scanner UID out of Code Mode
 policy targets and use a separate default MCP login.
 
-Enqueue as the server UID with `docker exec <container> godoo-mcp-server refresh-metadata`.
+The server creates the private `audience.json` manifest automatically and
+replaces it when the fingerprint or database UUID changes. Client libraries
+can also read this file. If a scan fails, the server retries on the next
+scheduled scan. Workers do not run the scanner.
+
+To request an earlier refresh, run
+`docker exec <container> godoo-mcp-server refresh-metadata` as the server UID.
 For Code Mode, set `"refreshMetadata": true` for the operator's authenticated
 target in `ODOO_CODE_POLICY`:
 
@@ -113,10 +120,7 @@ target in `ODOO_CODE_POLICY`:
 {"code":"return await refreshMetadata();","effects":["mutate"],"max_return_bytes":null}
 ```
 
-The background job writes the private `audience.json` manifest, which is also
-readable by the client libraries. The server checks freshness periodically and
-rechecks the database identity after restarting. See [field discovery and
-write responses](docs/api.md#field-audience).
+See [field discovery and write responses](docs/api.md#field-audience).
 
 ## Configure artifact storage
 
