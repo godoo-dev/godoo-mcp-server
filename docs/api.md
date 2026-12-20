@@ -9,9 +9,14 @@ independent requests with `MCP-Protocol-Version`, no session ID). For raw modern
 `Accept: application/json, text/event-stream`, `MCP-Protocol-Version: 2026-07-28`
 and `MCP-Method` matching the JSON-RPC method. `tools/call` and `resources/read`
 also need `MCP-Name` matching the tool name or resource URI, respectively.
-Include the modern protocol/capabilities `_meta` envelope shown in the
-[HTTP recipe](../.agents/skills/mcp-verification/references/http-smoke.md).
-Responses can be JSON or SSE. Use a compatible SDK or the recipe's exact examples.
+Include the modern protocol/capabilities `_meta` envelope in the body, as in
+this `tools/list` request:
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+```
+
+Responses can be JSON or SSE. Use a compatible SDK or this exact form.
 
 Discover the connected server's schemas before calling it: other refs or deployed
 versions may differ. The table

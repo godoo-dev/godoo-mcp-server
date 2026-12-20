@@ -13,32 +13,31 @@ a possible direction, not an implemented integration or a selected task.
 
 ## Canonical homes
 
-- [GitHub issues](https://github.com/godoo-dev/godoo-mcp-server/issues) retain
-  requests, decisions, remaining work and acceptance. Search closed issues and
-  pull requests before creating coverage. PRs remain canonical for their delivered
+- Bug reports and requests from anyone belong in this repository's
+  [issues](https://github.com/godoo-dev/godoo-mcp-server/issues). Pull requests
+  are not accepted; only collaborators can open them.
+- Maintainers keep their own records of requests, decisions, remaining work and
+  acceptance in the development hub this project is developed from, through
+  that hub's capture procedure. PRs remain canonical for their delivered
   source; do not recreate completed engineering as an open migration task.
 - [README](../README.md), [API](api.md) and [development](development.md) own
   product/developer knowledge. Amend existing coverage before adding a page.
-- [Maintainer skills](../.agents/skills/) own repository procedures. Packaged
+- Maintainers' procedures are not part of this repository. Packaged
   [consumer guidance](../src/godoo_mcp_server/skills/SKILL.md) has separate
   discovery, manifest, provenance and license obligations; keep consumer
   instructions there and preserve its package paths.
 - Tool descriptions in `src/ts/tool-contracts.json` carry the per-call minimum;
-  multi-step procedures belong in served guidance topics.
-  [mcp-docs](../.agents/skills/mcp-docs/SKILL.md) defines the surfaces and the
-  `atlas:<fact-id>` markers for text that depends on version-sensitive Odoo
-  behaviour.
+  multi-step procedures belong in served guidance topics. Text that depends on
+  version-sensitive Odoo behaviour names the fact with an `atlas:<fact-id>`
+  marker.
 - Private research, exact source identities, patches and detailed evidence use
   owner-paths or an explicit task destination outside source. Public records must
   carry enough sanitized meaning to be useful without access to those files.
 
-Use [mcp-capture](../.agents/skills/mcp-capture/SKILL.md) for work and for
-routing findings this project does not own, and
-[mcp-docs](../.agents/skills/mcp-docs/SKILL.md) for knowledge. Odoo server
-behaviour belongs to Atlas, client-library behaviour to the library projects and
-Stateman semantics to Stateman. The ignored checkout-local `.mafe-si.toml` can
-bind machine-specific destinations. A fresh checkout can use these relative
-skills and public URLs directly; no other checkout, shared tracker or live
+Use the hub's capture procedure for work and for findings this project does not
+own. Odoo server behaviour belongs to Atlas, client-library behaviour to the
+library projects and Stateman semantics to Stateman. A fresh checkout can use
+these docs and public URLs directly for knowledge and checks; no live
 organization-profile fetch is required. Machine paths and private values never
 belong in tracked files.
 
@@ -48,6 +47,8 @@ publication, runtime and client acceptance distinct.
 
 ## Intake and status
 
+This section covers maintainers' records, which the development hub keeps. A
+report in this repository's issues is intake for them.
 GitHub open/closed state alone does not express readiness. Keep the actual
 disposition in the current body: for example, untriaged, open, testing, deferred,
 or waiting for a specified input. Retain original authority, material decisions,
@@ -89,8 +90,8 @@ this target as available in an installation.
 
 ## Source, release and consumer boundaries
 
-The [verifier](../.agents/skills/mcp-verification/SKILL.md) remains the concrete
-native proof procedure. Preserve frozen tools/locks, exact candidate identity,
+[Development](development.md#full-check) describes the native checks. Preserve
+frozen tools/locks, exact candidate identity,
 installed-package checks, Odoo18/19 and exact-image proof, and the `required` CI
 aggregate. Source declarations, a green hosted run and applied branch protection
 are different facts. Documentation maintenance does not commission gate repairs.
