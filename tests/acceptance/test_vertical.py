@@ -100,6 +100,34 @@ async def test_identity(odoo_mcp: httpx.AsyncClient) -> None:
     assert identity["url"] == odoo_mcp.headers["x-odoo-url"].rstrip("/")
 
 
+async def test_document_with_child(odoo_mcp: httpx.AsyncClient, odoo_harness: Any) -> None:
+    """Save and read a contact with a child. atlas: base/web-document-read-save"""
+    model = "res.partner"
+    schema = _value(await _call(odoo_mcp, "document_schema", model=model, detail="full"))
+    assert schema["fields"]["child_ids"]["relation"] == model
+    assert schema["fields"]["name"]["string"]
+    specification = {"child_ids": {"fields": {"name": {}}}}
+    values = {
+        "name": "Parent",
+        "child_ids": {"$commands": [{"op": "create", "values": {"name": "Child"}}]},
+    }
+    saved = _value(
+        await _call(
+            odoo_mcp, "document_save", model=model, values=values, specification=specification
+        )
+    )["records"][0]
+    child = saved["child_ids"][0]
+    assert child["name"] == "Child"
+    stored = (await odoo_harness.client.read(model, child["id"], ["parent_id"]))[0]
+    assert stored["parent_id"][0] == saved["id"]
+    result = _value(
+        await _call(
+            odoo_mcp, "document_read", model=model, ids=[saved["id"]], specification=specification
+        )
+    )
+    assert result["records"] == [saved]
+
+
 async def test_record_crud(odoo_mcp: httpx.AsyncClient) -> None:
     model = "res.partner.category"
     created = _value(await _call(odoo_mcp, "record_create", model=model, values={"name": "CRUD"}))

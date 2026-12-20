@@ -1,7 +1,7 @@
 # godoo-mcp-server
 
 Operational MCP access to Odoo through record, discovery, chatter, activity,
-action, attachment, general model-method and user tools, native sandboxed client/introspection Code Mode, plus bundled workflow
+action, attachment, document, model-method and user tools, plus bundled workflow
 guidance. The TypeScript server uses `@godoo-dev/client` and each caller's Odoo permissions.
 
 This is the operational Odoo MCP. The commercial OAuth/SSO gateway is a separate product.
@@ -75,23 +75,19 @@ Workers accepts string configuration through its bindings; use
 supports the AWS default credential provider chain and mounted GCS key files.
 Choose S3 or GCS explicitly to use those providers even when an R2 binding remains.
 
-## Native Godoo Code Mode
+## Documents
 
-`code_reference` discovers SDK signatures and examples. `code_execute` runs an async
-JavaScript body with the native Godoo client and Introspector inside a fresh WASM
-sandbox. Each actual RPC is checked against operator-controlled target/user/effect
-grants in `ODOO_CODE_POLICY`; no policy means no RPC authority. Guest code cannot
-access credentials or grant itself writes. Inspect the returned ledger before
-following up on mutations; there is no automatic replay or multi-RPC rollback.
-See [Code Mode authorization, examples and limits](docs/api.md#server-side-code-mode).
-Final results use the same inline/private-storage delivery described below,
-including operator inline delivery.
+<!-- atlas: base/web-document-read-save -->
+
+Use the [document tools](docs/api.md#documents) to read a record with its lines
+or save them together. A save checks fields by default and commits the whole
+document atomically. Separate calls have no shared rollback.
 
 ## Field audience metadata
 
-The Node server uses a matching `@godoo-dev/introspection` build that provides
-`odoo-introspect audience-manifest`. A locally packed build works in a
-container with the package installed. Configure one Node server per private
+For automatic scans, install a build of `@godoo-dev/introspection` that provides
+`odoo-introspect audience-manifest` alongside the Node server. The published
+server image omits this executable. Configure one Node server per private
 persistent directory. With all of the following settings, the server scans on
 startup and every five minutes using only the dedicated scanner login.
 
@@ -103,8 +99,7 @@ startup and every five minutes using only the dedicated scanner login.
 | `ODOO_METADATA_USERNAME` and `ODOO_METADATA_PASSWORD` | Dedicated login with access to the database UUID, installed modules, task fields and combined QWeb views |
 
 Store the scanner credential in deployment secrets. Stock Odoo Settings grants
-these reads alongside broader access. Keep the scanner UID out of Code Mode
-policy targets and use a separate default MCP login.
+these reads alongside broader access. Use a separate default MCP login.
 
 The server creates the private `audience.json` manifest automatically and
 replaces it when the fingerprint or database UUID changes. Client libraries
@@ -113,13 +108,6 @@ scheduled scan. Workers do not run the scanner.
 
 To request an earlier refresh, run
 `docker exec <container> godoo-mcp-server refresh-metadata` as the server UID.
-For Code Mode, set `"refreshMetadata": true` for the operator's authenticated
-target in `ODOO_CODE_POLICY`:
-
-```json
-{"code":"return await refreshMetadata();","effects":["mutate"],"max_return_bytes":null}
-```
-
 See [field discovery and write responses](docs/api.md#field-audience).
 
 ## Configure artifact storage

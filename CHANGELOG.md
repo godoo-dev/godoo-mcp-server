@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Read and save nested records with `document_read`, `document_search_read`,
+  `document_schema` and `document_save`. Saves validate fields by default.
+
 ### Fixed
 
 - Friendly reads and updates accept unset properties when Odoo 19 returns a
   matching property entry without a `value` key.
 
 ### Removed
+
+- **Breaking:** Retired Code Mode, including `code_execute`, `code_reference`,
+  `skill://sdk/`, `ODOO_CODE_POLICY`, the `Runtime.executeCode` hook and the
+  `./code-node` export. For an early metadata scan, use
+  `godoo-mcp-server refresh-metadata`.
 
 - **Breaking:** Removed `/webdav` on Node and Cloudflare Workers, including
   `ODOO_WEBDAV_MODE` and `X-Odoo-Webdav-Mode`. For file access to Odoo records,

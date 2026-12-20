@@ -53,7 +53,7 @@ function tools(client: Partial<OdooClient> = {}, runtime: Runtime = { config: {}
 describe("operational tools", () => {
   it("registers every operational tool with strict native input types", () => {
     const { registered } = tools();
-    expect(registered.size).toBe(23);
+    expect(registered.size).toBe(27);
     expect(
       registered.get("record_update")?.schema.safeParse({ model: "res.partner", ids: [true] })
         .success,
@@ -161,7 +161,7 @@ describe("operational tools", () => {
       { call, write, create, getSession: () => ({ uid: 7, db: "testdb", session_id: "" }) },
       {
         config: {},
-        audience: { matches: () => true, read, enqueue: vi.fn() },
+        audience: { matches: () => true, read },
       },
     );
 
@@ -176,6 +176,12 @@ describe("operational tools", () => {
       },
     });
     const args = { model: "project.task", values: { description: "new text", sequence: 10 } };
+    expect(await invoke("document_schema", { model: args.model })).toMatchObject({
+      audience: { fields: { description: evidence } },
+    });
+    expect(await invoke("document_save", { ...args, id: 7 })).toMatchObject({
+      audience_warnings: [{ field: "description", evidence }],
+    });
     expect(await invoke("record_update", { ...args, ids: [7] })).toMatchObject({
       success: true,
       audience_warnings: [{ field: "description", evidence }],

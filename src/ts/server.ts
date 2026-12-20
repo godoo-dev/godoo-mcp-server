@@ -14,8 +14,6 @@ import debug from "debug";
 import { z } from "zod";
 import { InlineResource } from "./artifacts.js";
 import { getModelEntryFromCache } from "./catalog.js";
-import { codeJsonDepth } from "./code-json.js";
-import { codeReference, registerCodeMode } from "./code-mode.js";
 import { PublicError } from "./errors.js";
 import { guidance, guidanceIndex } from "./guidance.js";
 import contracts from "./tool-contracts.json" with { type: "json" };
@@ -98,40 +96,6 @@ function concat(chunks: readonly Uint8Array[], size: number): Uint8Array<ArrayBu
   return content;
 }
 
-/** Buffer a Code Mode upstream reply under the host bound before the SDK parses it. */
-async function boundedResponse(
-  response: Response,
-  body: ReadableStream<Uint8Array>,
-  transport: AbortController,
-): Promise<Response> {
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.byteLength;
-      // Bound the host before the SDK parses arbitrary upstream JSON.
-      if (size > 2 * 1024 * 1024) throw new Error("RPC response limit");
-      chunks.push(chunk.value);
-    }
-  } catch (error) {
-    transport.abort();
-    await reader.cancel().catch(() => undefined);
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
-  const content = concat(chunks, size);
-  if (!codeJsonDepth(new TextDecoder().decode(content))) throw new Error("RPC JSON depth limit");
-  return new Response(content, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  });
-}
-
 /** Buffer an upstream reply under a strict byte bound before the SDK parses JSON. */
 async function boundedBytesResponse(
   response: Response,
@@ -173,7 +137,6 @@ export async function withOperation<T>(
   runtime: Runtime,
   creds: Credentials,
   callback: (operation: Operation) => Promise<T>,
-  ledgerResult = false,
 ): Promise<T> {
   const state = {
     authenticated: false,
@@ -201,8 +164,7 @@ export async function withOperation<T>(
           state.responseLimitExceeded = true;
         });
       }
-      if (!ledgerResult || !response.body) return response;
-      return await boundedResponse(response, response.body, transport);
+      return response;
     } catch (error) {
       if (!(error instanceof PublicError)) state.network = true;
       throw error;
@@ -217,7 +179,6 @@ export async function withOperation<T>(
       creds,
       runtime: { ...runtime, signal },
       signal,
-      abort: (reason) => transport.abort(reason),
       markWrite: () => {
         state.write = true;
       },
@@ -225,7 +186,7 @@ export async function withOperation<T>(
         responseBound = maxBytes;
       },
     });
-    if (!ledgerResult) signal.throwIfAborted();
+    signal.throwIfAborted();
     return value;
   } catch (error) {
     throw safeError(error, state);
@@ -263,23 +224,6 @@ function requireToolValue(value: unknown): void {
     throw new PublicError("Unknown guidance path; use a path listed in the guidance index");
 }
 
-function isLocalTool(name: string): boolean {
-  return name === "guidance_get" || name === "code_reference";
-}
-
-function localToolValue(name: string, args: ToolArguments): unknown {
-  return name === "code_reference"
-    ? codeReference(String(args.section || "index"))
-    : guidance.get(String(args.path || "SKILL.md"));
-}
-
-function toolCategory(name: string, value: unknown): string {
-  if (name !== "code_execute" || !value || typeof value !== "object" || !("status" in value))
-    return "success";
-  if (value.status === "uncertain") return "unknown_write";
-  return value.status === "failed" ? "code_failed" : "success";
-}
-
 function toolOutcome(category: string): string {
   if (category === "success") return "success";
   return category === "unknown_write" ? "uncertain" : "error";
@@ -295,31 +239,6 @@ const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 
 function requestIdFor(supplied: string): string {
   return requestIdPattern.test(supplied) ? supplied.toLowerCase() : crypto.randomUUID();
-}
-
-/** Read a Code Mode request body, or undefined when it exceeds the pre-parse bound. */
-async function readCodeBody(
-  stream: ReadableStream<Uint8Array>,
-): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  const reader = stream.getReader();
-  const parts: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) break;
-      length += part.value.byteLength;
-      if (length > 512 * 1024) {
-        await reader.cancel();
-        break;
-      }
-      parts.push(part.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  if (length > 512 * 1024) return undefined;
-  return concat(parts, length);
 }
 
 /** Stamp the request ID and stop the exchange's upstream RPCs if the response stream is cancelled. */
@@ -369,7 +288,7 @@ export function createHandler(runtime: Runtime) {
             resources: { subscribe: false, listChanged: false },
           },
           instructions:
-            "Stateless MCP server for Odoo. Read guidance_get (or skill://odoo/SKILL.md) for Odoo workflows. Use users_whoami to confirm identity and target URL. Database and host names do not establish an environment's safety. Guidance and tool annotations do not grant write permission or override client policy. Use code_reference for native client/introspection Code Mode and its host authorization and limits. Per-request credentials via X-Odoo-* headers.",
+            "Stateless MCP server for Odoo. Read guidance_get (or skill://odoo/SKILL.md) for Odoo workflows. Use users_whoami to confirm identity and target URL. Database and host names do not establish an environment's safety. Guidance and tool annotations do not grant write permission or override client policy. Per-request credentials via X-Odoo-* headers.",
         },
       );
       const register = (name: string, shape: Record<string, unknown>, callback: ToolHandler) => {
@@ -408,17 +327,13 @@ export function createHandler(runtime: Runtime) {
             let category = "success";
             try {
               validateToolArguments(name, args as ToolArguments);
-              const value = isLocalTool(name)
-                ? localToolValue(name, args as ToolArguments)
-                : await withOperation(
-                    request,
-                    runtime,
-                    credentials,
-                    (operation) => callback(args as ToolArguments, operation),
-                    name === "code_execute",
-                  );
+              const value =
+                name === "guidance_get"
+                  ? guidance.get(String((args as ToolArguments).path || "SKILL.md"))
+                  : await withOperation(request, runtime, credentials, (operation) =>
+                      callback(args as ToolArguments, operation),
+                    );
               requireToolValue(value);
-              category = toolCategory(name, value);
               return result(value);
             } catch (error) {
               const safe = publicToolError(error);
@@ -438,22 +353,7 @@ export function createHandler(runtime: Runtime) {
         );
       };
       registerTools({ server, register, runtime });
-      registerCodeMode({ server, register, runtime });
       register("guidance_get", { path: z.string().default("SKILL.md") }, async () => "");
-      server.registerResource(
-        "Godoo SDK Reference",
-        new ResourceTemplate("skill://sdk/{+section}", { list: undefined }),
-        { mimeType: "application/json" },
-        async (uri, variables) => ({
-          contents: [
-            {
-              uri: uri.href,
-              mimeType: "application/json",
-              text: JSON.stringify(codeReference(String(variables.section))),
-            },
-          ],
-        }),
-      );
       server.registerResource(
         "Skill Discovery Index",
         "skill://index.json",
@@ -531,21 +431,6 @@ export function createHandler(runtime: Runtime) {
       maxRequestBodySize: 150 * 1024 * 1024,
     },
   );
-  async function routeMcp(
-    request: Request,
-    headers: Headers,
-    signal: AbortSignal,
-  ): Promise<Response> {
-    const mcpName = request.headers.get("mcp-name");
-    if ((mcpName === "code_execute" || (!mcpName && request.method === "POST")) && request.body) {
-      const body = await readCodeBody(request.body);
-      if (!body) return Response.json({ error: "code_request_limit" }, { status: 413 });
-      return handler.fetch(
-        new Request(request.url, { method: request.method, headers, signal, body }),
-      );
-    }
-    return handler.fetch(new Request(request, { headers, signal }));
-  }
   async function route(
     request: Request,
     url: URL,
@@ -559,7 +444,7 @@ export function createHandler(runtime: Runtime) {
     if (url.pathname === "/mcp/")
       return new Response(null, { status: 307, headers: { location: "/mcp" } });
     if (url.pathname !== "/mcp") return new Response("Not Found", { status: 404 });
-    return routeMcp(request, headers, signal);
+    return handler.fetch(new Request(request, { headers, signal }));
   }
   return {
     close: () => handler.close(),

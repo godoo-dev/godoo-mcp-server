@@ -13,7 +13,7 @@ lists every bundled topic. Serving this bundle does not install a client-native 
 - [Schema discovery](base/properties.md): inspect the current model and field metadata.
 - [Field formats](base/field-types.md): relation values, selection keys, dates and datetimes.
 - [Queries](base/queries.md): domains, bounded pages, date ranges and open/closed semantics.
-- [Record changes](base/record-changes.md): create/update/delete, relation commands and readback.
+- [Record changes](base/record-changes.md): document reads and saves, record changes and relation commands.
 - [Dynamic properties](base/dynamic-properties.md): discover, read, change and search friendly property names.
 - [Chatter](mail/chatter.md): messages, notes, recipients and mentions.
 - [Activities](mail/activities.md): numeric type discovery, scheduling and completion.

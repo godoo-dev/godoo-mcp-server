@@ -30,11 +30,6 @@ export interface ObjectStore {
   delete(key: string, signal?: AbortSignal): Promise<void>;
 }
 export interface Runtime {
-  executeCode?: (
-    program: string,
-    uid: number,
-    port: import("./code-contract.js").CodePort,
-  ) => Promise<import("./code-contract.js").ExecutionResult>;
   config: Config;
   audience?: import("./audience.js").AudienceRuntime;
   storage?: ObjectStore;
@@ -54,8 +49,6 @@ export interface Operation {
   signal: AbortSignal;
   /** Call immediately before the final mutating RPC, after all preflight. */
   markWrite(): void;
-  /** Stop outstanding model transport without cancelling final result delivery. */
-  abort?(reason?: string): void;
   /** Bound the next upstream RPC response body before JSON parsing; pass undefined to clear. */
   setResponseBound?(maxBytes: number | undefined): void;
 }

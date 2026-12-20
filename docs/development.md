@@ -97,7 +97,7 @@ No model subscription or real Odoo credentials are needed for required CI.
 | `src/godoo_mcp_server/skills/` | Preserved consumer Markdown, provenance and CC0 license |
 | `tests/acceptance/` | Independent frozen Python SDK/Testcontainers acceptance |
 | `.github/testing/candidate.mjs` | Candidate identity, proof gates and promotion checks |
-| `.github/build/` | Runtime bundling, guest SDK assets and WASM metering |
+| `.github/build/` | Runtime bundling |
 | `justfile`, `.github/workflows/` | Check and stage commands, and CI orchestration |
 
 Adding a guidance file alone does not expose it: a topic also needs an entry in
@@ -116,7 +116,7 @@ compatibility flag. A quiet native SSE connection may report peer disconnection
 on its next 15-second heartbeat; native tests distinguish that cancellation from
 the longer operation timeout. `wrangler.jsonc` schedules cleanup every minute.
 
-The build and tests use the published `@godoo-dev/client@0.9.0`. Its native
+The lockfile resolves `@godoo-dev/client` to 0.11.0 from npm. Its native
 request-local `fetch` option lets MCP propagate timeouts and caller cancellation
 to Odoo without changing the global `fetch`.
 
@@ -163,38 +163,3 @@ repository's issues. [Ownership](ownership.md) says where project knowledge
 belongs.
 
 `.scratch/` (agent working material) is git-ignored.
-
-## Code Mode build and verification
-
-`.github/build/code-assets.mjs` bundles the real portable SDK into a guest source string
-and indexes exact supplied declarations for progressive reference. MCP pins `@godoo-dev/client` 0.9.0 and
-`@godoo-dev/introspection` 0.3.0 from npm. The lockfile records the integrity of
-both archives. The published client supports the request-local fetch used by MCP.
-
-`.github/build/meter-wasm.mjs` instruments the hash-pinned QuickJS module with
-Binaryen 125.0.0. It charges function/loop entries and bulk memory bytes, rejects
-unrecognized expression shapes or changed coverage, preserves imports/exports and
-emits `dist/quickjs-metering.json`. No optimizer runs after instrumentation. Ship
-`dist/code-LICENSES.txt` with the package for the sandbox and portable SDK licenses.
-Keep these proof fixtures when changing either tool or the WASM input: native BigInt,
-repeated large `copyWithin`, regex, typed-array operations, SDK helpers and recovery.
-A JavaScript interrupt handler alone does not bound QuickJS native algorithms.
-
-Node launches `dist/code-node-isolate.mjs` in a fresh worker thread and keeps the
-RPC gate on the parent. Library embedders supply `Runtime.executeCode`; the Node
-adapter is exported from `@godoo-dev/mcp-server/code-node`. An absent executor fails
-closed. Node child bundles embed the metered WASM bytes and compile lazily. Native Workers
-import `dist/quickjs.wasm` as a compiled WASM module; Wrangler and Miniflare must
-include it alongside `worker.mjs`, without `nodejs_compat`. Candidate identity
-checks cover the server bundles, both Node executor modules and these exact WASM bytes. Never copy
-only the Worker JavaScript module.
-
-`tests/ts/code-mode.test.ts` exercises native SDK objects, policy enforcement,
-resource recovery and final artifact behavior; `code-policy.test.ts` covers per-RPC
-authority and frozen outcomes. Native Worker tests drive Code Mode through actual
-MCP HTTP and repeated hostile programs. `tests/acceptance/test_code_mode.py` adds
-real client/introspection/custom-method reads, portal ACLs, private artifact download
-and commit/lost-reply/disconnect cases with independent disposable-Odoo readback.
-The normal candidate suites run these through source, installed package and exact
-image on both supported Odoo majors. External client confirmation UI and billable
-model trials require their own commissioned acceptance.

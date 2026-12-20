@@ -153,8 +153,6 @@ unset or unrecognized provider still fails safely when storage is needed.
 - `record_search` and `record_read` return the normal result inline whatever
   `max_return_bytes` says. A result whose compact JSON exceeds
   `ODOO_ATTACHMENT_MAX_BYTES` fails with `export_failed`; it is never truncated.
-- `code_execute` returns its final value inline; the sandbox already bounds it
-  to 1 MiB.
 - `attachments_download` without `upload_url` returns the receipt
   `{"delivery":"inline","id","name","mimetype","size_bytes","sha256","source"}`
   as `structuredContent` and as a text block, followed by one embedded resource
