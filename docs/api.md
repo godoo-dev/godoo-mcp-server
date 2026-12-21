@@ -392,6 +392,8 @@ subsequent downloads/logging; live provider and client acceptance remains open i
 Start at `skill://odoo/SKILL.md` or `guidance_get()`. The curated topics cover schema,
 field formats, queries, record changes, dynamic properties, chatter and activities,
 plus `mail/discuss.md`, `modules/workflows.md` and `oca/mis-builder.md`.
+Use `modules/workflows.md` for document examples covering lead contacts, quotation
+line allocations, project analytic accounts and task tags.
 The [bundle provenance](../src/godoo_mcp_server/skills/PROVENANCE.md) records adapted
 sources and their CC0 dedication. Repository maintenance skills are separate.
 

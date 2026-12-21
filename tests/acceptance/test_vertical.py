@@ -1,4 +1,4 @@
-"""Product journeys through MCP against disposable Odoo 18 + PostgreSQL."""
+"""Product journeys through MCP against disposable Odoo + PostgreSQL."""
 
 from __future__ import annotations
 
@@ -126,6 +126,133 @@ async def test_document_with_child(odoo_mcp: httpx.AsyncClient, odoo_harness: An
         )
     )
     assert result["records"] == [saved]
+
+
+async def _check_document(client, model, specification, saved):
+    query = {"model": model, "specification": specification}
+    record_id = saved["id"]
+    page = _value(
+        await _call(
+            client, "document_search_read", **query, domain=[["id", "=", record_id]], limit=2
+        )
+    )
+    assert page["length"] == 1
+    assert page["records"] == [saved]
+    result = _value(await _call(client, "document_read", **query, ids=[record_id]))
+    assert result["records"] == [saved]
+
+
+async def _analytic_account(client):
+    plan = await client.call("ir.config_parameter", "get_param", ["analytic.project_plan"], {})
+    return await client.create(
+        "account.analytic.account", {"name": "Field work", "plan_id": int(plan)}
+    )
+
+
+async def test_lead_document(odoo_mcp: httpx.AsyncClient, odoo_harness: Any) -> None:
+    """Check the lead's contact. See atlas:modules/document-crm-lead."""
+    model = "crm.lead"
+    fields = _value(await _call(odoo_mcp, "document_schema", model=model))["fields"]
+    assert fields["partner_id"]["relation"] == "res.partner"
+    assert any(key == "lead" for key, _ in fields["type"]["selection"])
+    client = odoo_harness.client
+    contact = await client.create("res.partner", {"name": "Workshop contact"})
+    spec = {"name": {}, "type": {}, "partner_id": {"fields": {"name": {}}}}
+    values = {"name": "Workshop request", "type": "lead", "partner_id": contact}
+    (saved,) = _value(
+        await _call(odoo_mcp, "document_save", model=model, values=values, specification=spec)
+    )["records"]
+    assert saved["type"] == "lead"
+    assert saved["partner_id"] == {"id": contact, "name": "Workshop contact"}
+    await _check_document(odoo_mcp, model, spec, saved)
+    (stored,) = await client.read(model, saved["id"], ["partner_id"])
+    assert stored["partner_id"][0] == contact
+
+
+async def test_quotation_document(odoo_mcp: httpx.AsyncClient, odoo_harness: Any) -> None:
+    """Allocate and revise one draft line. See atlas:modules/document-sale-order."""
+    model = "sale.order"
+    fields = _value(await _call(odoo_mcp, "document_schema", model=model))["fields"]
+    assert fields["order_line"]["relation"] == "sale.order.line"
+    line_schema = _value(await _call(odoo_mcp, "document_schema", model="sale.order.line"))
+    assert line_schema["fields"]["analytic_distribution"]["type"] == "json"
+    client = odoo_harness.client
+    account = str(await _analytic_account(client))
+    buyer = await client.create("res.partner", {"name": "Workshop buyer"})
+    product = await client.create("product.product", {"name": "Site visit"})
+    spec = {"state": {}, "order_line": {"fields": {"analytic_distribution": {}}}}
+    line = {"product_id": product, "analytic_distribution": {account: 100}}
+    values = {"partner_id": buyer, "order_line": {"$commands": [{"op": "create", "values": line}]}}
+    (saved,) = _value(
+        await _call(odoo_mcp, "document_save", model=model, values=values, specification=spec)
+    )["records"]
+    assert saved["state"] == "draft"
+    (item,) = saved["order_line"]
+    assert item["analytic_distribution"] == {account: 100}
+    change = {"op": "update", "id": item["id"], "values": {"analytic_distribution": {account: 75}}}
+    (updated,) = _value(
+        await _call(
+            odoo_mcp,
+            "document_save",
+            model=model,
+            id=saved["id"],
+            values={"order_line": {"$commands": [change]}},
+            specification=spec,
+        )
+    )["records"]
+    assert updated["id"] == saved["id"]
+    assert updated["state"] == "draft"
+    assert updated["order_line"] == [{"id": item["id"], "analytic_distribution": {account: 75}}]
+    await _check_document(odoo_mcp, model, spec, updated)
+    (stored,) = await client.read("sale.order.line", item["id"], ["analytic_distribution"])
+    assert stored["analytic_distribution"] == {account: 75}
+
+
+async def test_project_and_task_documents(odoo_mcp: httpx.AsyncClient, odoo_harness: Any) -> None:
+    """Follow a tagged task to its project budget.
+
+    See atlas:modules/document-project and atlas:modules/document-task.
+    """
+    client = odoo_harness.client
+    model = "project.project"
+    fields = _value(await _call(odoo_mcp, "document_schema", model=model))["fields"]
+    assert fields["account_id"]["relation"] == "account.analytic.account"
+    account = await _analytic_account(client)
+    project_spec = {"account_id": {"fields": {"name": {}}}}
+    (project,) = _value(
+        await _call(
+            odoo_mcp,
+            "document_save",
+            model=model,
+            values={"name": "Site survey", "account_id": account},
+            specification=project_spec,
+        )
+    )["records"]
+    assert project["account_id"] == {"id": account, "name": "Field work"}
+    await _check_document(odoo_mcp, model, project_spec, project)
+    (stored,) = await client.read(model, project["id"], ["account_id"])
+    assert stored["account_id"][0] == account
+
+    model = "project.task"
+    fields = _value(await _call(odoo_mcp, "document_schema", model=model))["fields"]
+    assert fields["project_id"]["relation"] == "project.project"
+    assert fields["tag_ids"]["relation"] == "project.tags"
+    tag = await client.create("project.tags", {"name": "Survey visit"})
+    spec = {"project_id": {"fields": project_spec}, "tag_ids": {"fields": {"name": {}}}}
+    values = {
+        "name": "Measure site",
+        "project_id": project["id"],
+        "tag_ids": {"$commands": [{"op": "link", "id": tag}]},
+    }
+    (task,) = _value(
+        await _call(odoo_mcp, "document_save", model=model, values=values, specification=spec)
+    )["records"]
+    assert task["project_id"] == project
+    assert task["tag_ids"] == [{"id": tag, "name": "Survey visit"}]
+    await _check_document(odoo_mcp, model, spec, task)
+    (stored,) = await client.read(model, task["id"], ["project_id", "tag_ids"])
+    assert stored["project_id"][0] == project["id"]
+    assert stored["tag_ids"] == [tag]
 
 
 async def test_record_crud(odoo_mcp: httpx.AsyncClient) -> None:

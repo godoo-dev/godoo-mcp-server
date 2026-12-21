@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Document workflows for CRM leads, quotations, projects and tasks, including
+  how to check analytic allocations and project accounts.
+
 ## [0.7.0]
 
 ### Added
