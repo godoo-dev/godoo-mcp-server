@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0]
+
 ### Added
 
+- Read version 2 audience metadata on Odoo 18 and 19 while retaining version 1
+  support. Writes now warn about possible exposure through mail templates, reports,
+  change tracking or public attachments across covered models.
 - Search bundled guidance with `guidance_search` and browse section headings
   and line numbers in `skill://index.json`.
 
