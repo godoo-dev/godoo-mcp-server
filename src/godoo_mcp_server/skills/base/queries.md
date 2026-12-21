@@ -33,6 +33,7 @@ rows inline. Successful inline calls need no object storage. Search/read perform
 no Odoo business writes, but may create temporary copies in private object storage.
 
 <!-- atlas: base/search-paging-basic -->
+<!-- atlas: base/search-ordering-basic -->
 Do not assume a name is unique. Resolve ambiguity before a mutation. For pagination,
 keep the same domain/fields and deterministic order such as `id asc`, then advance
 `offset` by the page length from the inline or downloaded result. Finish on an
@@ -61,6 +62,7 @@ are binary prefix operators; `!` is unary. Examples:
 
 <!-- atlas: base/domains-comparison-operators -->
 <!-- atlas: base/domains-ilike-autowrap -->
+<!-- atlas: base/field-types-many2one-asymmetry -->
 Use `in`/`not in` with arrays. For a many2one ID compare to a number, not a read
 `[id,label]` tuple. `ilike` is useful for a case-insensitive substring query; use
 `=like`/`=ilike` only when the intended pattern and wildcard behavior are known.
@@ -78,6 +80,7 @@ Inspect the model's state/selection fields and actual stage records to establish
 open/closed semantics. Names such as Done/Cancelled alone do not establish field
 values; do not infer a server domain bug merely from those names.
 
+<!-- atlas: base/field-types-taxonomy -->
 For date ranges, use stored date strings and selection keys from this target.
 Convert datetime boundaries to UTC; prefer half-open ranges (`>=` start, `<` next
 boundary) when selecting a whole day. For overdue work, establish the relevant

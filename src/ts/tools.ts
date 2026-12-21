@@ -61,7 +61,10 @@ export function publicOdooUrl(value: string): string | null {
   }
 }
 
-/** Canonical record links; an invalid base URL, model or id yields no link instead of an error. */
+/**
+ * Canonical record links; an invalid base URL, model or id yields no link instead of an error.
+ * @see atlas:base/url-record-basic
+ */
 export function recordLinks(
   url: string,
   model: string,
@@ -127,6 +130,7 @@ async function readAttachment(
   const declared = typeof metadata.file_size === "number" ? metadata.file_size : 0;
   if (declared > maxBytes) throw attachmentTooLarge(maxBytes);
   if (metadata.type === "url" && !declared) return { error: "attachment_has_no_content", id };
+  // atlas: base/field-types-taxonomy
   const [record] = await client.read<{ datas?: string | false }>("ir.attachment", [id], ["datas"]);
   const data = record?.datas;
   if (!data) return { error: "attachment_has_no_content", id };
@@ -276,6 +280,7 @@ export function registerTools({ register }: Registration): void {
     return { users, count: users.length };
   });
 
+  // atlas: base/introspect-list-models
   add("discovery_list_models", {}, async (_args, { client }) => ({
     models: await client.searchRead("ir.model", [], {
       fields: ["model", "name", "info"],
@@ -295,6 +300,7 @@ export function registerTools({ register }: Registration): void {
     },
     async (args, operation) => {
       const { client } = operation;
+      // atlas: base/introspect-fields-get
       const definitions = await client.call<Record<string, unknown>>(args.model, "fields_get", [], {
         attributes: args.attributes?.length
           ? args.attributes
@@ -318,6 +324,7 @@ export function registerTools({ register }: Registration): void {
     },
   );
 
+  // atlas: base/introspect-list-menus
   add("discovery_list_menus", { domain, limit }, async (args, { client }) => {
     const menus = await client.searchRead("ir.ui.menu", (args.domain ?? []) as Domain, {
       fields: ["id", "name", "complete_name", "parent_id", "action", "sequence"],
@@ -388,6 +395,9 @@ export function registerTools({ register }: Registration): void {
       }
       const friendly = args.fields?.some((field) => field.startsWith("properties."));
       const compiled = await compileDomain(client, args.model, args.domain ?? []);
+      // atlas: base/search-domain-basic
+      // atlas: base/search-paging-basic
+      // atlas: base/search-ordering-basic
       let records = await client.searchRead(args.model, compiled as Domain, {
         ...(friendly ? { fields: ["id"] } : args.fields ? { fields: args.fields } : {}),
         limit: args.limit,
@@ -417,6 +427,7 @@ export function registerTools({ register }: Registration): void {
     "record_read",
     { model: z.string(), ids, fields, max_return_bytes: maxReturnBytes },
     async (args, { client, creds, runtime }) => {
+      // atlas: base/read-record-basic
       const records = args.fields?.some((field) => field.startsWith("properties."))
         ? await readProperties(client, args.model, args.ids, args.fields)
         : await client.read(args.model, args.ids, args.fields ?? undefined);
@@ -439,6 +450,7 @@ export function registerTools({ register }: Registration): void {
         ? args.values
         : await prepareCreate(op.client, args.model, args.properties, args.values);
     op.markWrite();
+    // atlas: base/create-record-basic
     const id = await op.client.create(
       args.model,
       payload,
@@ -468,6 +480,7 @@ export function registerTools({ register }: Registration): void {
         throw new PublicError("Supply values or properties to update", "update_values");
       }
       op.markWrite();
+      // atlas: base/write-record-basic
       const success = await op.client.write(
         args.model,
         args.ids,
@@ -482,11 +495,15 @@ export function registerTools({ register }: Registration): void {
     },
   );
 
+  // atlas: base/unlink-record-basic
   add("record_delete", { model: z.string(), ids }, async (args, op) => {
     op.markWrite();
     return { success: await op.client.unlink(args.model, args.ids) };
   });
 
+  // atlas: mail/chatter-html-body
+  // atlas: mail/chatter-note-vs-message
+  // atlas: mail/chatter-follower-notifications
   const message = {
     model: z.string(),
     res_id: z.number().int(),
@@ -510,6 +527,7 @@ export function registerTools({ register }: Registration): void {
       return {
         message_id: await post(args.model, args.res_id, body, {
           partnerIds: args.partner_ids ?? [],
+          // atlas: mail/chatter-attachments
           attachmentIds: args.attachment_ids ?? [],
         }),
       };
@@ -536,6 +554,7 @@ export function registerTools({ register }: Registration): void {
           fields: ["id", "body", "author_id", "date", "message_type", "subtype_id", "is_internal"],
           limit: args.limit,
           offset: args.offset,
+          // atlas: base/search-ordering-basic
           order: "date desc",
         },
       );
@@ -556,6 +575,7 @@ export function registerTools({ register }: Registration): void {
     async (args, op) => {
       const kwargs = {
         activity_type_id: args.activity_type_id,
+        // atlas: mail/activities-schedule-basic
         date_deadline: args.date_deadline,
         ...(args.note != null ? { note: args.note } : {}),
         ...(args.user_id != null ? { user_id: args.user_id } : {}),
@@ -603,6 +623,7 @@ export function registerTools({ register }: Registration): void {
       op.markWrite();
       return {
         success: truth(
+          // atlas: mail/activities-completion-and-chaining
           await op.client.call("mail.activity", "action_feedback", [args.activity_id], {
             feedback: args.feedback,
           }),
@@ -667,6 +688,7 @@ export function registerTools({ register }: Registration): void {
         content = await readBoundedBody(response, maxBytes, signal);
       }
       const sha256 = await sha256Hex(content);
+      // atlas: base/field-types-taxonomy
       const datas = toBase64(content);
       op.markWrite();
       const id = await op.client.create("ir.attachment", {

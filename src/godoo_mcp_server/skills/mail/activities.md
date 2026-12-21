@@ -1,5 +1,6 @@
 # Scheduled activities
 
+<!-- atlas: mail/activities-schedule-basic -->
 Activities are pending follow-ups attached to records. Check this target model
 supports activities; chatter fields alone do not establish `mail.activity.mixin`.
 Read `mail_list_activities(model, res_id, limit)` when checking pending work or

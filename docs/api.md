@@ -433,10 +433,12 @@ runtime and actual client acceptance each need their own evidence.
 
 ## Chatter body format
 
-Both posting tools accept `body_format="md"|"html"|"txt"` (default `md`).
+`mail_post_message` and `mail_log_note` accept `body_format="md"|"html"|"txt"`
+(default `md`). MCP converts Markdown to HTML before calling the client.
 Markdown supports paragraphs, emphasis, lists, links, code, headings, quotes,
 tables and strikethrough using basic HTML; line breaks are preserved. Raw HTML
 inside Markdown is allowed for compatibility with existing HTML callers.
+<!-- atlas: mail/chatter-html-body -->
 Use `html` for explicit HTML and structured mention attributes. Odoo sanitizes
 HTML; arbitrary tags, styling and attributes are not guaranteed to survive.
 Use `txt` to preserve literal tags, Markdown characters and line breaks.
@@ -448,9 +450,11 @@ body="**Review**\n\n- Check totals", body_format="md")`.
 This changes content formatting only; audience and notification inputs retain
 their meaning. No post-then-write workaround or automatic write retry is used.
 
+<!-- atlas: mail/chatter-follower-notifications -->
 `partner_ids` contains `res.partner` IDs, not user IDs. Resolve a user's
 `partner_id` first. Explicit recipients do not restrict all notification delivery
 to that list: followers, subtypes and target customizations can affect it.
+<!-- atlas: mail/chatter-note-vs-message -->
 `is_internal=true` selects the internal-note subtype intended for internal
 audiences; target permissions and Odoo behavior determine visibility. Neither
 posting tool guarantees email delivery or zero notifications. `mail_log_note`
