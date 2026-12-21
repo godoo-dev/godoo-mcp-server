@@ -114,6 +114,50 @@ describe("public MCP contract", () => {
     ]);
     await handler.close();
   });
+  it("validates and logs guidance search locally without an Odoo operation", async () => {
+    const events: Record<string, unknown>[] = [];
+    let calls = 0;
+    const handler = createHandler({
+      config: {},
+      log: (event) => events.push(event),
+      fetch: async () => {
+        calls++;
+        throw new Error("Must not contact Odoo");
+      },
+    });
+    const search = async (args: Record<string, unknown>) =>
+      (
+        await rpcValue(
+          await handler.fetch(
+            rpcRequest("tools/call", { name: "guidance_search", arguments: args }),
+          ),
+        )
+      ).result;
+    expect(contracts.guidance_search.annotations).toEqual({
+      readOnlyHint: true,
+      openWorldHint: false,
+    });
+    expect((await search({ query: "record" })).structuredContent.results).toHaveLength(5);
+    expect(events.filter((e) => e.tool === "guidance_search")).toEqual([
+      expect.objectContaining({ event: "tool_call_started" }),
+      expect.objectContaining({ event: "tool_call_finished", outcome: "success" }),
+    ]);
+    expect((await search({ query: "record", limit: 1 })).structuredContent.results).toHaveLength(1);
+    expect((await search({ query: "x".repeat(256), limit: 20 })).structuredContent).toEqual({
+      results: [],
+    });
+    for (const args of [
+      {},
+      { query: "  " },
+      { query: "x".repeat(257) },
+      { query: "x", extra: true },
+      ...[0, 21, 1.2, "5"].map((limit) => ({ query: "x", limit })),
+    ]) {
+      expect((await search(args)).isError).toBe(true);
+    }
+    expect(calls).toBe(0);
+    await handler.close();
+  });
   it("serves every guidance topic identically through resources and tools without Odoo", async () => {
     const handler = createHandler({
       config: {},
@@ -124,7 +168,9 @@ describe("public MCP contract", () => {
     const index = await rpcValue(
       await handler.fetch(rpcRequest("resources/read", { uri: "skill://index.json" })),
     );
-    for (const topic of JSON.parse(index.result.contents[0].text).topics) {
+    const topics = JSON.parse(index.result.contents[0].text).topics;
+    topics.push({ path: "modules/workflows.md", url: "skill://odoo/modules/workflows.md" });
+    for (const topic of topics) {
       const resource = await rpcValue(
         await handler.fetch(rpcRequest("resources/read", { uri: topic.url })),
       );

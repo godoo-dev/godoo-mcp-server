@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import { Miniflare, Response as MiniflareResponse } from "miniflare";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { guidanceIndex, guidanceSearch } from "../../src/ts/guidance.js";
 import contracts from "../../src/ts/tool-contracts.json" with { type: "json" };
 
 const protocol = "2026-07-28";
@@ -280,7 +281,15 @@ describe("built native Cloudflare Worker", () => {
       path: string;
       url: string;
     }[];
-    expect(topics.length).toBeGreaterThan(5);
+    expect(topics).toEqual(guidanceIndex().topics);
+    const query = "analytic allocation";
+    const search = await value(
+      await worker.dispatchFetch(
+        "https://mcp.test/mcp",
+        rpc("tools/call", { name: "guidance_search", arguments: { query } }),
+      ),
+    );
+    expect(object(search.result).structuredContent).toEqual(guidanceSearch(query));
     for (const topic of topics) {
       const resource = await value(
         await worker.dispatchFetch(

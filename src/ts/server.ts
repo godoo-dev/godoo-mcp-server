@@ -15,7 +15,7 @@ import { z } from "zod";
 import { InlineResource } from "./artifacts.js";
 import { getModelEntryFromCache } from "./catalog.js";
 import { PublicError } from "./errors.js";
-import { guidance, guidanceIndex } from "./guidance.js";
+import { guidance, guidanceIndex, guidanceSearch } from "./guidance.js";
 import contracts from "./tool-contracts.json" with { type: "json" };
 import { registerTools, validateModelCallArguments } from "./tools.js";
 import type { Credentials, Operation, Runtime, ToolArguments, ToolHandler } from "./types.js";
@@ -291,7 +291,11 @@ export function createHandler(runtime: Runtime) {
             "Stateless MCP server for Odoo. Read guidance_get (or skill://odoo/SKILL.md) for Odoo workflows. Use users_whoami to confirm identity and target URL. Database and host names do not establish an environment's safety. Guidance and tool annotations do not grant write permission or override client policy. Per-request credentials via X-Odoo-* headers.",
         },
       );
-      const register = (name: string, shape: Record<string, unknown>, callback: ToolHandler) => {
+      const register = (
+        name: string,
+        shape: Record<string, unknown>,
+        callback: ToolHandler | { local: (args: ToolArguments) => unknown },
+      ) => {
         const contract = contracts[name as keyof typeof contracts];
         const object = z.object(shape as Record<string, z.ZodType>).strict();
         // Retain the Python server's advertised JSON contracts while Zod validates execution.
@@ -328,8 +332,8 @@ export function createHandler(runtime: Runtime) {
             try {
               validateToolArguments(name, args as ToolArguments);
               const value =
-                name === "guidance_get"
-                  ? guidance.get(String((args as ToolArguments).path || "SKILL.md"))
+                "local" in callback
+                  ? callback.local(args as ToolArguments)
                   : await withOperation(request, runtime, credentials, (operation) =>
                       callback(args as ToolArguments, operation),
                     );
@@ -353,7 +357,22 @@ export function createHandler(runtime: Runtime) {
         );
       };
       registerTools({ server, register, runtime });
-      register("guidance_get", { path: z.string().default("SKILL.md") }, async () => "");
+      register(
+        "guidance_get",
+        { path: z.string().default("SKILL.md") },
+        { local: (args) => guidance.get(String(args.path || "SKILL.md")) },
+      );
+      register(
+        "guidance_search",
+        {
+          query: z
+            .string()
+            .regex(/\S/)
+            .refine((value) => Array.from(value).length <= 256),
+          limit: z.number().int().min(1).max(20).default(5),
+        },
+        { local: (args) => guidanceSearch(String(args.query), Number(args.limit)) },
+      );
       server.registerResource(
         "Skill Discovery Index",
         "skill://index.json",

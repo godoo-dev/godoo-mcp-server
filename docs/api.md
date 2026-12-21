@@ -30,8 +30,21 @@ For file access to Odoo records and attachments, use the
 ## Tools
 
 `guidance_get(path="SKILL.md")` returns bundled Markdown without contacting Odoo.
-The allowed topic paths come from the same manifest as `skill://index.json`.
+Pass a canonical path from `skill://index.json` or the compatibility path below.
 An unknown tool path raises `ToolError`.
+
+`guidance_search(query="analytic allocation", limit=5)` searches the bundled
+Markdown locally. Supply a nonblank query of up to 256 characters and an optional
+integer limit from 1 to 20. Both guidance tools are read-only and closed-world.
+They require the usual HTTP credentials and make no Odoo calls.
+
+The response contains a `results` array, empty for an unmatched query. Each hit
+gives a topic `path`, a 1-based source `line`, the `headings` from H1 through the
+active heading and a `snippet` of up to 200 characters. Read the full topic
+with `guidance_get(path="concerns/documents.md")` for the quotation example.
+Search includes code examples, ignores frontmatter and HTML comments, and
+splits identifiers such as `analytic_distribution`. It returns one line per
+matching section, ranking by term coverage, heading weight and word proximity.
 
 | Tool | Arguments | Result fields |
 | --- | --- | --- |
@@ -389,7 +402,7 @@ subsequent downloads/logging; live provider and client acceptance remains open i
 
 | URI | Content and limits |
 | --- | --- |
-| `skill://index.json` | One Odoo skill plus topic paths, titles and descriptions |
+| `skill://index.json` | One Odoo skill and canonical topics with path, URL, title, description and `sections` (1-based heading `line` and `headings` array) |
 | `skill://odoo/{path}` | Bundled topic Markdown; unknown paths return a Markdown not-found message |
 | `odoo://model/{name}` | Model metadata from the cache scoped to authenticated Odoo UID, URL and database; absent entries return `model_not_found` |
 | `odoo://action/{id}` | Placeholder returning `action_not_found`; use action tools |
@@ -397,9 +410,14 @@ subsequent downloads/logging; live provider and client acceptance remains open i
 
 Start at `skill://odoo/SKILL.md` or `guidance_get()`. The curated topics cover schema,
 field formats, queries, record changes, dynamic properties, chatter and activities,
-plus `mail/discuss.md`, `modules/workflows.md` and `oca/mis-builder.md`.
-Use `modules/workflows.md` for document examples covering lead contacts, quotation
+plus Discuss and MIS Builder. Under `concerns/`, use `posted-entries.md`,
+`clock-in-out.md`, `recurring-billing.md`, `product-variants.md` and
+`time-entries.md` for their respective operations.
+Use `concerns/documents.md` for document examples covering lead contacts, quotation
 line allocations, project analytic accounts and task tags.
+The old `modules/workflows.md` path still returns links to these six topics
+through both `guidance_get` and `skill://odoo/modules/workflows.md`.
+Search and discovery omit this migration guide.
 The [bundle provenance](../src/godoo_mcp_server/skills/PROVENANCE.md) records adapted
 sources and their CC0 dedication. Repository maintenance skills are separate.
 

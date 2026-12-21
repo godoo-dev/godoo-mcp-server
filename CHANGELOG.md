@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Search bundled guidance with `guidance_search` and browse section headings
+  and line numbers in `skill://index.json`.
+
+### Changed
+
+- Split module workflows into six topics under `concerns/`. The old tool and
+  resource path returns a migration guide. `guidance_get` lists all supported paths.
+
 ## [0.7.1]
 
 ### Added
