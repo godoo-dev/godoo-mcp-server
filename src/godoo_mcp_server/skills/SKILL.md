@@ -18,7 +18,7 @@ lists every bundled topic. Serving this bundle does not install a client-native 
 - [Chatter](mail/chatter.md): messages, notes, recipients and mentions.
 - [Activities](mail/activities.md): numeric type discovery, scheduling and completion.
 - [Discuss](mail/discuss.md): channel discovery, membership and authorized posting.
-- [Module workflows](modules/workflows.md): inspect installed schemas and verify scoped changes.
+- [Module workflows](modules/workflows.md): work with leads, quotation lines, projects, tasks and other installed modules.
 - [MIS Builder](oca/mis-builder.md): inspect report instances and templates, compute and read back.
 
 ## Select guidance for this target

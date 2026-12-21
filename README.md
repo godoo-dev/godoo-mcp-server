@@ -191,10 +191,10 @@ to access record attachments as files. To serve them over WebDAV, run
 - [Development](docs/development.md): checks, source layout, packaging and candidate validation.
 - [Bundled Odoo guidance](src/godoo_mcp_server/skills/SKILL.md): consumer workflows,
   also available through `guidance_get()` and `skill://odoo/SKILL.md`.
-  Topics include [Discuss](src/godoo_mcp_server/skills/mail/discuss.md),
-  [module workflows](src/godoo_mcp_server/skills/modules/workflows.md) and
-  [MIS Builder](src/godoo_mcp_server/skills/oca/mis-builder.md) for inspecting
-  installed schemas, making scoped changes and checking their outcomes.
+  See [module workflows](src/godoo_mcp_server/skills/modules/workflows.md)
+  for leads, quotations, projects and tasks. Separate topics cover
+  [Discuss](src/godoo_mcp_server/skills/mail/discuss.md) and
+  [MIS Builder](src/godoo_mcp_server/skills/oca/mis-builder.md).
 - [Guidance provenance](src/godoo_mcp_server/skills/PROVENANCE.md): adapted sources and licensing.
 - [Changelog](CHANGELOG.md) and [license](LICENSE).
 
