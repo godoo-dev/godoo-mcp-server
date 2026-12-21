@@ -138,6 +138,50 @@ describe("operational tools", () => {
     expect(markWrite).not.toHaveBeenCalled();
   });
 
+  it("preserves conditional public evidence for attachment discovery and writes", async () => {
+    const model = "ir.attachment";
+    const evidence = [
+      {
+        audience: "public",
+        kind: "download",
+        via: "/web/content/<id>",
+        when: { public: true },
+        templateGroups: false,
+        fieldGroups: false,
+      },
+    ];
+    const coverage = [{ surface: "public-attachment", views: [] }];
+    const manifest = audienceManifest.parse({
+      schemaVersion: 2,
+      target: { url: "https://odoo.test", database: "testdb", uuid: "fixture", version: "19.0" },
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      fingerprint: "a".repeat(64),
+      models: { [model]: { coverage, fields: { datas: evidence } } },
+    });
+    const read = vi.fn(() => ({ status: "fresh" as "fresh" | "stale", manifest }));
+    const { invoke } = tools(
+      {
+        call: vi.fn().mockResolvedValue({ datas: { type: "binary" } }),
+        write: vi.fn().mockResolvedValue(true),
+        getSession: () => ({ uid: 7, db: "testdb", session_id: "" }),
+      },
+      { config: {}, audience: { matches: () => true, read } },
+    );
+    expect(await invoke("discovery_get_fields", { model })).toMatchObject({
+      audience: { coverage, fields: { datas: evidence } },
+    });
+    read.mockReturnValue({ status: "stale", manifest });
+    const args = { model, ids: [1], values: { datas: "YQ==" } };
+    expect(await invoke("record_update", args)).toMatchObject({
+      audience: { status: "stale" },
+      audience_warnings: [{ field: "datas", evidence }],
+    });
+    expect(
+      await invoke("record_update", { ...args, model: "res.partner", values: { name: "A" } }),
+    ).not.toHaveProperty("audience");
+    expect(audienceManifest.safeParse({ ...manifest, schemaVersion: 1 }).success).toBe(false);
+  });
+
   it("reports covered audience fields and flags successful writes without exposing manifest internals", async () => {
     const via = "project.portal_my_task";
     const evidence = [

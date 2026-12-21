@@ -87,7 +87,9 @@ document atomically. Separate calls have no shared rollback.
 
 For automatic scans, install a build of `@godoo-dev/introspection` that provides
 `odoo-introspect audience-manifest` alongside the Node server. The published
-server image omits this executable. Configure one Node server per private
+server image omits this executable. Upgrade the server and any other readers
+before switching to a CLI that emits version 2. The server still accepts
+version 1 task snapshots. Configure one Node server per private
 persistent directory. With all of the following settings, the server scans on
 startup and every five minutes using only the dedicated scanner login.
 
@@ -96,7 +98,7 @@ startup and every five minutes using only the dedicated scanner login.
 | `ODOO_METADATA_DIR` | Absolute directory owned by the server UID with mode `0700` |
 | `ODOO_METADATA_EXECUTABLE` | Absolute path to `odoo-introspect` |
 | `ODOO_METADATA_URL` and `ODOO_METADATA_DATABASE` | Odoo base URL and exact database |
-| `ODOO_METADATA_USERNAME` and `ODOO_METADATA_PASSWORD` | Dedicated login with access to the database UUID, installed modules, task fields and combined QWeb views |
+| `ODOO_METADATA_USERNAME` and `ODOO_METADATA_PASSWORD` | Dedicated login with access to the database UUID, installed modules, field definitions, combined QWeb views, mail templates, tracking metadata and report actions |
 
 Store the scanner credential in deployment secrets. Stock Odoo Settings grants
 these reads alongside broader access. Use a separate default MCP login.

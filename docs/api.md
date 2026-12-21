@@ -286,7 +286,8 @@ for visible fields. A fresh, covered scan labels the remaining fields
 
 Successful `record_create`, `record_update` and `document_save` calls add advisory
 `audience_warnings` for written fields with positive evidence. Evidence
-names the rendering view and marks any template and ORM group conditions.
+identifies the source and marks template and ORM group conditions.
+Stale warnings retain the last verified evidence for covered models.
 A task write also reports `audience.status` if the manifest is stale or unavailable.
 
 After a restart, evidence stays `unavailable` until the scanner verifies the
@@ -295,12 +296,17 @@ ten minutes old, previously verified evidence is `stale`. When the scanner
 detects a different database UUID, the server stops using the old evidence
 even if it cannot save the replacement.
 
-Coverage is limited to curated expressions on Odoo 18 task token pages, including
-the task body and link preview. Token exposure can apply to employee-only
-projects. Anonymous access without a token, tracked fields, attachments,
-reports and email fall outside the scan.
+Version 1 covers Odoo 18 task token pages. Version 2 lists the surfaces
+scanned per model on Odoo 18 and 19. Token links can expose the task body
+and link preview even in employee-only projects.
 
 <!-- atlas: project/task-token-page-description -->
+
+Mail templates, QWeb reports and tracked fields indicate potential exposure.
+The scanner does not verify
+recipients, subscriptions or message subtypes. Public evidence covers only
+anonymous attachment payload downloads when the attachment is public
+(`when.public` is true). The server does not evaluate that condition.
 
 ## Private result delivery
 
