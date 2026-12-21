@@ -92,6 +92,7 @@ considering a retry. Keep mutation and notification scope within the user's requ
 
 ## Navigation
 
+<!-- atlas: base/url-record-basic -->
 Record search/read result objects (inline or downloaded) contain `web_urls` keyed by ID;
 successful updates return
 `web_urls`, and creates return `web_url`; deletes have no link. Odoo field values

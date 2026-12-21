@@ -19,6 +19,7 @@ for both property keys and choices. For definitions before a task exists, use
 `property_field="task_properties", parent_id=7` instead of `record_id`.
 
 <!-- atlas: base/properties-type-taxonomy -->
+<!-- atlas: base/properties-full-replacement-danger -->
 These names and IDs are illustrative. Discover the actual container field and
 parent on the target. Definitions depend on the parent: two projects can have
 different task properties. Reading a child does not grant access to its parent.

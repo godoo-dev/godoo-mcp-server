@@ -532,6 +532,8 @@ function rejectRaw(fields: PropertyObject, values: PropertyObject): void {
   )
     invalid("Do not mix raw properties containers with friendly property changes.");
 }
+
+// atlas: base/properties-type-taxonomy
 function encodePatch(names: Names, patch: PropertyObject): PropertyObject {
   return Object.fromEntries(
     Object.entries(patch).map(([name, value]) => [
@@ -564,6 +566,10 @@ export async function prepareCreate(
   });
 }
 
+/**
+ * Merge the patch with the current values before replacing each property container.
+ * @see atlas:base/properties-full-replacement-danger
+ */
 export async function prepareUpdate(
   client: OdooClient,
   model: string,

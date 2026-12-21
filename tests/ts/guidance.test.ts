@@ -129,16 +129,24 @@ describe("guidance bundle", () => {
     }
   });
 
-  it("preserves all 61 markers, including repeated dependencies", () => {
+  it("preserves all 73 markers, including repeated dependencies", () => {
     const markers = topics.flatMap(([, , , text]) =>
       Array.from(text.matchAll(/<!-- atlas: (\S+) -->/g), (m) => m[1]),
     );
-    expect(markers).toHaveLength(61);
+    expect(markers).toHaveLength(73);
     expect(markers.filter((id, i) => markers.indexOf(id) !== i).sort()).toEqual([
+      "base/field-types-many2one-asymmetry",
+      "base/field-types-many2one-asymmetry",
+      "base/field-types-taxonomy",
+      "base/introspect-fields-get",
       "base/introspect-list-models",
+      "base/properties-full-replacement-danger",
+      "base/properties-full-replacement-danger",
       "base/properties-type-taxonomy",
       "base/relations-rpc-commands",
       "base/search-active-domain-override",
+      "base/search-ordering-basic",
+      "mail/activities-schedule-basic",
       "mail/chatter-follower-notifications",
     ]);
   });

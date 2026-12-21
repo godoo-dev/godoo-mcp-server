@@ -1,5 +1,6 @@
 # Chatter, recipients and mentions
 
+<!-- atlas: base/search-ordering-basic -->
 Use `mail_list_messages(model, res_id, limit, offset)` to read a record's thread.
 It returns `messages` and page `count`, newest first. Inspect relevant fields if
 unsure the model supports chatter; chatter and activity support are separate.
@@ -22,6 +23,7 @@ Rewriting a stored body afterward cannot recall notifications already sent.
 
 ## Resolve the intended recipients
 
+<!-- atlas: base/field-types-many2one-asymmetry -->
 `partner_ids` are **res.partner IDs**, not res.users IDs. If the user names a person,
 search permitted `res.users` records with explicit fields `id`, `name`, `login` and
 `partner_id`; resolve ambiguity, then extract the partner ID from its many2one
@@ -45,6 +47,7 @@ and `is_internal` fields. Successful posting does not prove delivery of email or
 a notification. Explicit recipients do not exclude followers or other
 Odoo notification behavior.
 
+<!-- atlas: mail/chatter-attachments -->
 Only attach existing `ir.attachment` IDs intended for this record/audience. Uploads
 use `attachments_upload` and create data; do not upload or redistribute files merely
 because they are available. File bytes never travel through MCP: stage them with

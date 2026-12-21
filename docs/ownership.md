@@ -70,23 +70,8 @@ not turn a company observation into universal Odoo policy or recommend direct
 business-record cleanup as a workaround. Public issues omit private identities,
 hosts, thread/local paths and original source keys, including metadata and links.
 
-## Chatter body-format contract
-
-The retained 27 October 2026 implementation target is `body_format=md|html|txt`
-on both posting tools, defaulting to Markdown. MCP alone converts Markdown to
-basic Odoo HTML; explicit HTML retains structured mentions subject to Odoo
-sanitization. Literal text is escaped before using the existing client HTML
-helper. Formatting does not change recipients or authorize retry after an
-uncertain write. No post-then-write fallback is selected.
-
-The client helpers' separate additive `bodyIsHtml`/`body_is_html` options preserve
-their HTML default; clients do not interpret Markdown. MCP's target can use the
-existing released Python helper and does not require publishing a new client
-version. At migration, the local patches and reported package/disposable-Odoo18
-checks are evidence of work awaiting source integration and candidate gates.
-They do not establish published, deployed, browser-rendered or email-delivery
-acceptance. Check [the API](api.md) and the exact selected source before treating
-this target as available in an installation.
+See [Chatter body format](api.md#chatter-body-format) for posting formats and
+recipient handling.
 
 ## Source, release and consumer boundaries
 
@@ -103,10 +88,3 @@ a partial publication; accept existing objects only if their bytes match. A
 collision stops that object and its dependents. Keep source integration,
 publication, runtime and consuming acceptance separate; passing checks supplies
 no release/deployment authority.
-
-Historical notifier PR [#8](https://github.com/godoo-dev/godoo-mcp-server/pull/8)
-delivered a sender and recorded a successful authenticated dispatch on 19 October.
-PR [#11](https://github.com/godoo-dev/godoo-mcp-server/pull/11) subsequently removed
-the workflow and sender coupling. Current source has CI and manual publication,
-not an active adapter notifier. Neither history establishes current receiver or
-deployment state, and migration selects no notifier restoration.
