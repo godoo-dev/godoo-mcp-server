@@ -150,6 +150,16 @@ try {
       ?.slice(5) || legacyInitText,
   );
   assert.equal(legacyInitValue.result.protocolVersion, "2025-03-26");
+  const [, search] = await request("tools/call", {
+    name: "guidance_search",
+    arguments: { query: "analytic allocation", limit: 1 },
+  });
+  const [hit] = search.result.structuredContent.results;
+  const [, read] = await request("tools/call", {
+    name: "guidance_get",
+    arguments: { path: hit.path },
+  });
+  assert(read.result.content[0].text.split(/\r?\n/)[hit.line - 1].includes(hit.snippet));
   const [, index] = await request("resources/read", { uri: "skill://index.json" });
   for (const topic of JSON.parse(index.result.contents[0].text).topics) {
     const [, resource] = await request("resources/read", { uri: topic.url });

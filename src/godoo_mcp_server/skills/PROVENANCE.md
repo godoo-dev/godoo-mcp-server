@@ -18,11 +18,13 @@ Adapted source families:
 - `base/properties.md` → dynamic-property replacement and concurrency cautions.
 - `mail/chatter.md`, `mail/activities.md` → existing mail references.
 
-Source families informing the three topics written from scratch:
+Source families informing the topics written from scratch:
 
 - `mail/discuss.md` → Discuss.
 - `modules/accounting.md`, `modules/attendance.md`, `modules/contracts.md`,
-  `modules/product-configurator.md`, `modules/timesheets.md` → module workflows.
+  `modules/product-configurator.md`, `modules/timesheets.md` → posted entries,
+  clock in and out, recurring billing, product variants and time entries,
+  respectively, under `concerns/`.
 - `oca/mis-builder.md`, `oca/mis-builder-dev.md` → MIS Builder.
 
 Examples were rewritten for this server's actual MCP contracts. Legacy CLI setup,
@@ -48,7 +50,8 @@ LGPL-licensed [godoo-py properties service](https://github.com/godoo-dev/godoo-p
 no library implementation code is copied into this CC0 documentation bundle.
 Names, choices and parent scopes replace the earlier raw full-replacement recipe.
 
-The Discuss, module-workflow and MIS Builder topics were written from scratch,
+The Documents topic combines the original document procedure and examples.
+The Discuss, concern and MIS Builder topics were written from scratch,
 informed by the source families listed above, under this bundle's CC0-1.0
 dedication. They carry no upstream sentences or code snippets and no separately
 licensed implementation code.

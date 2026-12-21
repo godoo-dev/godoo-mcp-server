@@ -5,20 +5,27 @@ description: Query and change Odoo through godoo MCP, using the current target's
 
 # Odoo MCP Server — Skills Index
 
-Read only the topic needed for the task. Each linked path is also a
+Find a section with `guidance_search(query="quotation line")`, then
+read the returned path with `guidance_get`. Each linked path is also a
 `guidance_get` argument: for example, `guidance_get(path="base/queries.md")`.
 Resource clients can read `skill://odoo/base/queries.md`; `skill://index.json`
-lists every bundled topic. Serving this bundle does not install a client-native skill.
+lists canonical topics with heading paths and line numbers.
+Serving this bundle does not install a client-native skill.
 
 - [Schema discovery](base/properties.md): inspect the current model and field metadata.
 - [Field formats](base/field-types.md): relation values, selection keys, dates and datetimes.
 - [Queries](base/queries.md): domains, bounded pages, date ranges and open/closed semantics.
-- [Record changes](base/record-changes.md): document reads and saves, record changes and relation commands.
+- [Record changes](base/record-changes.md): record changes and relation commands.
 - [Dynamic properties](base/dynamic-properties.md): discover, read, change and search friendly property names.
 - [Chatter](mail/chatter.md): messages, notes, recipients and mentions.
 - [Activities](mail/activities.md): numeric type discovery, scheduling and completion.
 - [Discuss](mail/discuss.md): channel discovery, membership and authorized posting.
-- [Module workflows](modules/workflows.md): work with leads, quotation lines, projects, tasks and other installed modules.
+- [Documents](concerns/documents.md) — Read and save leads, quotations, projects and tasks.
+- [Posted entries](concerns/posted-entries.md) — Find journals and check company scope.
+- [Clock in and out](concerns/clock-in-out.md) — Check open attendance records and timestamps.
+- [Recurring billing](concerns/recurring-billing.md) — Find contracts and check billing cycles.
+- [Product variants](concerns/product-variants.md) — Check configuration and creation restrictions.
+- [Time entries](concerns/time-entries.md) — Verify timesheet hours, associations and computed costs.
 - [MIS Builder](oca/mis-builder.md): inspect report instances and templates, compute and read back.
 
 ## Select guidance for this target
@@ -47,6 +54,10 @@ allows unlimited inline output. Read again when missing fields or changed data
 require it. The `odoo://model/...` resource may be cold;
 `discovery_get_fields` returns current fields directly and does not warm that cache.
 
+Before a change, confirm record identity and company scope. Check optional
+addons against the installed schema and permitted records. An empty example
+dataset cannot demonstrate a business outcome.
+
 ## Tool boundaries
 
 Use `model_call(model, method, args=None, kwargs=None)` for installed Odoo methods
@@ -58,7 +69,8 @@ Use the installed signature to choose the form. Pass request context in
 `kwargs.context`, for example `{"context":{"allowed_company_ids":[1,2],"lang":"es_ES"}}`.
 <!-- atlas: base/multi-company-allowed-company-ids -->
 <!-- atlas: base/translations-context-lang-read-write -->
-The native return value is in `result`; returned actions are not executed.
+The native return value is in `result`. The server does not execute returned
+actions. Inspect the result before taking any further action.
 Obtain the installed method's argument contract from a trusted source: field
 discovery does not describe method signatures. Methods can change/delete data
 or cause external effects; context does not grant permission. No caller-supplied

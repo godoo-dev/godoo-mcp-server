@@ -16,7 +16,16 @@
             "base/record-changes.md",
             "base/dynamic-properties.md",
             "mail/chatter.md",
-            "mail/activities.md"
+            "mail/activities.md",
+            "mail/discuss.md",
+            "concerns/documents.md",
+            "concerns/posted-entries.md",
+            "concerns/clock-in-out.md",
+            "concerns/recurring-billing.md",
+            "concerns/product-variants.md",
+            "concerns/time-entries.md",
+            "oca/mis-builder.md",
+            "modules/workflows.md"
           ],
           "type": "string"
         }
@@ -41,6 +50,68 @@
       "fastmcp": {
         "tags": []
       }
+    }
+  },
+  "guidance_search": {
+    "name": "guidance_search",
+    "title": "Search guidance",
+    "description": "Search bundled Odoo guidance without contacting Odoo. Pass a result path to guidance_get and use its 1-based line and headings to locate the section.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5
+        }
+      },
+      "required": ["query"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "headings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "snippet": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": ["path", "line", "headings", "snippet"]
+          }
+        }
+      },
+      "required": ["results"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
     }
   },
   "action_list_actions": {
@@ -1501,7 +1572,7 @@
   "document_save": {
     "name": "document_save",
     "title": "Document Save",
-    "description": "Create (omit id) or update one document, including ordered $commands on relations. Checks fields by default. One save is atomic across the document. Separate calls have no shared rollback. Commands can delete records. Verify an uncertain outcome before retrying. See base/record-changes.md.",
+    "description": "Create (omit id) or update one document, including ordered $commands on relations. Checks fields by default. One save is atomic across the document. Separate calls have no shared rollback. Commands can delete records. Verify an uncertain outcome before retrying. See concerns/documents.md.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
