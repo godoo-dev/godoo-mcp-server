@@ -449,6 +449,7 @@ Markdown supports paragraphs, emphasis, lists, links, code, headings, quotes,
 tables and strikethrough using basic HTML; line breaks are preserved. Raw HTML
 inside Markdown is allowed for compatibility with existing HTML callers.
 <!-- atlas: mail/chatter-html-body -->
+<!-- atlas: mail/chatter-mention-attributes -->
 Use `html` for explicit HTML and structured mention attributes. Odoo sanitizes
 HTML; arbitrary tags, styling and attributes are not guaranteed to survive.
 Use `txt` to preserve literal tags, Markdown characters and line breaks.
@@ -465,6 +466,7 @@ their meaning. No post-then-write workaround or automatic write retry is used.
 `partner_id` first. Explicit recipients do not restrict all notification delivery
 to that list: followers, subtypes and target customizations can affect it.
 <!-- atlas: mail/chatter-note-vs-message -->
+<!-- atlas: mail/chatter-note-explicit-recipients -->
 `is_internal=true` selects the internal-note subtype intended for internal
 audiences; target permissions and Odoo behavior determine visibility. Neither
 posting tool guarantees email delivery or zero notifications. `mail_log_note`

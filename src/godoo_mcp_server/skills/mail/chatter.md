@@ -5,6 +5,7 @@ Use `mail_list_messages(model, res_id, limit, offset)` to read a record's thread
 It returns `messages` and page `count`, newest first. Inspect relevant fields if
 unsure the model supports chatter; chatter and activity support are separate.
 
+<!-- atlas: mail/message-post-return-and-defaults -->
 `mail_post_message` posts to a record's chatter and returns `message_id`.
 Inputs are `model`, `res_id`, `body`, optional `is_internal`, `partner_ids` and
 `attachment_ids`, plus `body_format="md"|"html"|"txt"` (default `md`). Markdown
@@ -29,6 +30,7 @@ search permitted `res.users` records with explicit fields `id`, `name`, `login` 
 `partner_id`; resolve ambiguity, then extract the partner ID from its many2one
 `[id,label]` value. Do not assume the user ID and partner ID match.
 
+<!-- atlas: mail/chatter-mention-attributes -->
 For an authorized message with an explicit mention, set `body_format="html"`
 and use this Odoo 18 client-style mention markup as an example:
 
@@ -66,6 +68,7 @@ Internal notes are intended for internal audiences. Subtype and message access
 rules both matter; do not treat one internal flag as a complete visibility policy.
 
 <!-- atlas: mail/chatter-follower-notifications -->
+<!-- atlas: mail/chatter-note-explicit-recipients -->
 Before posting a note, check whether the requested audience includes external
 contacts, either as record followers or in `partner_ids`. For an explicitly
 addressed external contact, verify that the disclosure is authorized; selecting

@@ -129,11 +129,11 @@ describe("guidance bundle", () => {
     }
   });
 
-  it("preserves all 80 markers, including repeated dependencies", () => {
+  it("preserves all 83 markers, including repeated dependencies", () => {
     const markers = topics.flatMap(([, , , text]) =>
       Array.from(text.matchAll(/<!-- atlas: (\S+) -->/g), (m) => m[1]),
     );
-    expect(markers).toHaveLength(80);
+    expect(markers).toHaveLength(83);
     expect(markers.filter((id, i) => markers.indexOf(id) !== i).sort()).toEqual([
       "base/field-types-many2one-asymmetry",
       "base/field-types-many2one-asymmetry",

@@ -506,6 +506,9 @@ export function registerTools({ register }: Registration): void {
   // atlas: mail/chatter-html-body
   // atlas: mail/chatter-note-vs-message
   // atlas: mail/chatter-follower-notifications
+  // atlas: mail/message-post-return-and-defaults
+  // atlas: mail/chatter-note-explicit-recipients
+  // atlas: mail/chatter-mention-attributes
   const message = {
     model: z.string(),
     res_id: z.number().int(),
