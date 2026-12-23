@@ -183,6 +183,7 @@ class Names {
     }
     return scalar(definition, value, false);
   }
+  // atlas: base/properties-unset-value-shapes
   decode(name: string, value: unknown): unknown {
     const definition = this.definition(name);
     if (!kinds.has(definition.kind)) changed();
@@ -543,6 +544,7 @@ function encodePatch(names: Names, patch: PropertyObject): PropertyObject {
   );
 }
 
+// atlas: base/properties-create-defaults-and-clearing
 export async function prepareCreate(
   client: OdooClient,
   model: string,

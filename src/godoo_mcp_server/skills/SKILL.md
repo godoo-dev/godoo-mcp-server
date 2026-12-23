@@ -60,6 +60,7 @@ dataset cannot demonstrate a business outcome.
 
 ## Tool boundaries
 
+<!-- atlas: base/rpc-method-id-prefix -->
 Use `model_call(model, method, args=None, kwargs=None)` for installed Odoo methods
 beyond the record, chatter, activity and attachment convenience tools. Pass native
 positional arguments in `args`. In Odoo 18 native dispatch, recordset methods
@@ -76,6 +77,7 @@ discovery does not describe method signatures. Methods can change/delete data
 or cause external effects; context does not grant permission. No caller-supplied
 `safetyLevel` override, timers or state-manager plan/apply interface is provided.
 
+<!-- atlas: base/server-action-run-context -->
 A server action can change data: `action_execute_action` takes an action ID only,
 without target record IDs or execution context. Do not substitute it for a missing
 scoped workflow unless its configured behavior fits the authorized operation.

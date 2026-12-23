@@ -74,6 +74,7 @@ Friendly `properties.<container>.<name>` paths resolve discovered property names
 and choices before pagination. These predicates initially require a conjunction
 constrained to one definition parent; see [dynamic properties](dynamic-properties.md).
 Property projection can add definition and record reads after selecting the page.
+<!-- atlas: modules/stage-fold-not-completion -->
 Standard project and CRM stage definitions use `fold` for Kanban display.
 Establish completion semantics separately for the target model.
 Inspect the model's state/selection fields and actual stage records to establish

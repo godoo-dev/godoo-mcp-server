@@ -350,12 +350,14 @@ export function registerTools({ register }: Registration): void {
     return { actions, count: actions.length };
   });
 
+  // atlas: base/server-action-run-context
   add("action_execute_action", { action_id: z.number().int() }, async (args, op) => {
     op.markWrite();
     const result = await op.client.call("ir.actions.server", "run", [args.action_id], {});
     return { result: result ?? {} };
   });
 
+  // atlas: base/rpc-method-id-prefix
   add(
     "model_call",
     {
@@ -574,6 +576,7 @@ export function registerTools({ register }: Registration): void {
     },
     async (args, op) => {
       const kwargs = {
+        // atlas: mail/activity-schedule-defaults-and-overrides
         activity_type_id: args.activity_type_id,
         // atlas: mail/activities-schedule-basic
         date_deadline: args.date_deadline,

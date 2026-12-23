@@ -23,12 +23,13 @@ is not a reason to ask again, and generic guidance does not authorize extra writ
 - `record_delete(model, ids)` deletes records and returns `success`.
 
 <!-- atlas: base/read-record-basic -->
+<!-- atlas: base/archive-write-skips-toggle-active -->
 Use a list of numeric IDs for read/update/delete, even for one record. A successful
 response is not proof of the intended business outcome: read the affected fields
 back when needed. A deletion reply does not establish rollback behavior for other
 calls. Avoid redundant updates. Inspect the active field and the model's archive
-operation: a field update may fit the request but does not invoke every overridden
-`toggle_active` workflow. Do not substitute an unrequested archive for deletion.
+operation: a field update may fit the request but does not invoke `toggle_active`
+overrides. Do not substitute an unrequested archive for deletion.
 Choose the supported business operation when generic CRUD omits its effects.
 
 ## Read or save a document

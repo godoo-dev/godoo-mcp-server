@@ -181,8 +181,16 @@ commits the document and its relation edits atomically. Preflight reads and
 separate calls share no rollback with that save. If the reply is lost, check
 the stored state before considering a retry.
 
+## Run a server action
+
+<!-- atlas: base/server-action-run-context -->
+`action_execute_action` passes only the action ID, with no target record context.
+`result` is the action dict the server action produced, or `false` when it
+produced none. `false` does not show whether records changed.
+
 ## Call an Odoo model method
 
+<!-- atlas: base/rpc-method-id-prefix -->
 `model_call` invokes installed model/addon methods using native positional `args`
 and keyword `kwargs`. Omitted or `null` values default to `[]` and `{}`. Model and
 method must be nonempty strings; `kwargs.context`, when supplied, must be an object.
@@ -226,6 +234,7 @@ such as `properties.task_properties.priority` selects one value. Search results
 and downloaded artifacts have the same projection. Calls without a `properties.`
 field path retain their raw representation.
 
+<!-- atlas: base/properties-unset-value-shapes -->
 When a property entry matches its definition but omits `value`, friendly
 reads return `null` for scalars (including booleans) and `[]` for tags and
 many2many. A boolean returned as `false` stays `false`, even when Odoo 18 uses
@@ -238,6 +247,7 @@ For an authorized creation, supply ordinary values and friendly properties toget
 {"model":"project.task","values":{"name":"Plan launch","project_id":7},"properties":{"task_properties":{"priority":"high","estimated_effort":0,"channels":[]}}}
 ```
 
+<!-- atlas: base/properties-create-defaults-and-clearing -->
 `record_create` accepts optional `properties` alongside required ordinary
 `values`. Supply each container's positive definition-parent ID in `values`;
 implicit parent defaults are unsupported for friendly creation. Nonempty containers

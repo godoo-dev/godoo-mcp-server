@@ -156,7 +156,7 @@
   "action_execute_action": {
     "name": "action_execute_action",
     "title": "Action Execute Action",
-    "description": "Execute an ir.actions.server action by its id. Calls the 'run' method on ir.actions.server with the given action_id. Returns the action result dict (or empty dict if the action returns None). action_id: numeric id of the ir.actions.server record to execute.",
+    "description": "Execute an ir.actions.server action by its id. Calls the 'run' method on ir.actions.server with the given action_id. Returns result: the action dict the server action produced, or false when it produced none. action_id: numeric id of the ir.actions.server record to execute.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

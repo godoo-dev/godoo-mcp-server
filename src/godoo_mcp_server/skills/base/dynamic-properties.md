@@ -81,6 +81,7 @@ call `record_create` with the discovered names and ordinary fields together:
 {"model":"project.task","values":{"name":"Plan launch","project_id":7},"properties":{"task_properties":{"priority":"high","estimated_effort":0,"channels":[]}}}
 ```
 
+<!-- atlas: base/properties-create-defaults-and-clearing -->
 Supply each container's positive definition-parent ID explicitly in `values`;
 friendly creation cannot infer it from Odoo defaults. Nonempty property containers
 are validated before one create. Omitted properties keep server defaults; `null`
@@ -92,6 +93,7 @@ record and returns `id` and `web_url`; use that ID to read back the intended fie
 Definitions can change after preflight. A denied call stops, and a lost create
 reply requires independent state inspection before any retry to avoid duplicates.
 
+<!-- atlas: base/properties-unset-value-shapes -->
 If a matching property entry omits `value`, read it as unset. Friendly reads
 return `null` for scalars, including booleans, and `[]` for tags and many2many.
 A boolean `false` stays `false`. On Odoo 18, this can also mean the boolean is unset.

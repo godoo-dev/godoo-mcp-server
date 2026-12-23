@@ -31,13 +31,15 @@ A deadline is a calendar date, not a UTC timestamp; use the user's intended date
 There is no summary input on this tool; a returned summary can be Odoo's default.
 Do not promise a custom summary that was never sent.
 
+<!-- atlas: mail/activity-schedule-defaults-and-overrides -->
 In stock Odoo 18, `activity_schedule` uses the supplied summary or the type's
 summary, and the supplied note or its default note. With no assignee, it uses
-the type's default user, then the current user. A missing resolved type falls
-back to the model's default type; a type for another model is retained with a
-warning. Explicit activity values are merged after the defaults, so this does
-not guarantee repair of every invalid numeric input. Client onchange behavior
-is not the native method contract, and installed addons can alter defaults.
+the type's default user, then the current user. It stores a default type only when
+neither a numeric `activity_type_id` nor a resolvable XML ID is passed. A numeric
+ID gets no fallback: an ID that matches no type raises `MissingError`, and `0` or
+`false` creates an activity with no type. A type for another model is kept
+without an error. Client onchange behavior is not the native method contract,
+and installed addons can alter defaults.
 The tool still requires its numeric type and deadline inputs.
 
 <!-- atlas: mail/activities-schedule-basic -->
