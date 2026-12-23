@@ -154,8 +154,9 @@ archive without recompilation. Existing registry bytes are accepted only when
 identity matches; preserve a partial release's candidate before recovery.
 No merge or passing check grants publication, deployment or business-write authority.
 
-`main` remains the sole long-lived integration/release branch. Feature PRs target
-main. Preserve unique, dirty, active and ambiguous worktrees; release cleanup needs
+`main` remains the sole long-lived integration/release branch. Changes arrive on
+it as commits published from the development hub, and a pull request opened here
+is closed automatically. Preserve unique, dirty, active and ambiguous worktrees; release cleanup needs
 separate authority and inspection. Maintainers keep work and deferred
 observations in the development hub this project is developed from, through that
 hub's capture procedure; bug reports and requests from outside belong in this
