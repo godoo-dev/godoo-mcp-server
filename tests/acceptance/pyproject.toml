@@ -4,8 +4,8 @@ version = "0.0.0"
 requires-python = ">=3.14"
 dependencies = [
   "fastmcp==4.2.0",
-  "godoo-client==0.4.0",
-  "godoo-testcontainers==0.4.0",
+  "godoo-client==0.6.2",
+  "godoo-testcontainers==0.6.2",
   "httpx>=0.28,<1",
   "pytest>=9,<10",
   "pytest-asyncio>=1.5.0,<2",

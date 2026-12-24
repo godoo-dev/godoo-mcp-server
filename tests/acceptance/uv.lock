@@ -491,13 +491,13 @@ server = [
 
 [[package]]
 name = "godoo-client"
-version = "0.4.0"
+version = "0.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/7c/3d19de0deddf06eb20b18977c302f4487f6432edb83696c57e42217a7182/godoo_client-0.4.0-py3-none-any.whl", hash = "sha256:89c896584255bdac7d5722bc47d79a922c84cea51b258e1e8fc143ef366bae35", size = 60730, upload-time = "2026-10-30T23:20:59.45Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/0f/ac60a853aabd1ae2d2349b9fc02dbf26a5ffc9a0f42fd2bfa85e70e2d1c3/godoo_client-0.6.2-py3-none-any.whl", hash = "sha256:bd771abcfd390771e60f1779e0f3297257c6b05cfbd5b40d87b15027d81bf55f", size = 66056, upload-time = "2026-12-24T01:57:40.283Z" },
 ]
 
 [[package]]
@@ -523,8 +523,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastmcp", specifier = "==4.2.0" },
-    { name = "godoo-client", specifier = "==0.4.0" },
-    { name = "godoo-testcontainers", specifier = "==0.4.0" },
+    { name = "godoo-client", specifier = "==0.6.2" },
+    { name = "godoo-testcontainers", specifier = "==0.6.2" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "pytest", specifier = ">=9,<10" },
     { name = "pytest-asyncio", specifier = ">=1.5.0,<2" },
@@ -537,14 +537,14 @@ dev = [{ name = "ruff", specifier = "==0.17.5" }]
 
 [[package]]
 name = "godoo-testcontainers"
-version = "0.4.0"
+version = "0.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "godoo-client" },
     { name = "testcontainers" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/8d/ee319ff574136cf77362a1e055425e537280a56ec43dc5a6af759b4fc72a/godoo_testcontainers-0.4.0-py3-none-any.whl", hash = "sha256:981d0bc2a966e8e9762ea5df0fb474cf7a8ac4fb38efa1b3cb06f185f355562a", size = 13128, upload-time = "2026-10-30T23:21:01.585Z" },
+    { url = "https://files.pythonhosted.org/packages/51/22/2835d3c1e132eb24089d705e1a2c837641d80883178ae0516f6a108d124d/godoo_testcontainers-0.6.2-py3-none-any.whl", hash = "sha256:1e03c99be21cadcc0dea3468388291e68a7dbc1ea3086eb2f90d98f74b364f5d", size = 13731, upload-time = "2026-12-24T01:57:42.155Z" },
 ]
 
 [[package]]
