@@ -116,7 +116,7 @@ compatibility flag. A quiet native SSE connection may report peer disconnection
 on its next 15-second heartbeat; native tests distinguish that cancellation from
 the longer operation timeout. `wrangler.jsonc` schedules cleanup every minute.
 
-The lockfile resolves `@godoo-dev/client` to 0.11.0 from npm. Its native
+The lockfile resolves `@godoo-dev/client` to 0.11.2 from npm. Its native
 request-local `fetch` option lets MCP propagate timeouts and caller cancellation
 to Odoo without changing the global `fetch`.
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `model_call` on a method that returns `None` in Odoo now returns
+  `{"result": null}` instead of reporting an unknown write outcome
+  (`unknown_write`), after adopting `@godoo-dev/client` 0.11.2.
+
 ## [0.8.0]
 
 ### Added
