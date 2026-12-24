@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1]
+
 ### Fixed
 
 - `model_call` on a method that returns `None` in Odoo now returns
   `{"result": null}` instead of reporting an unknown write outcome
   (`unknown_write`), after adopting `@godoo-dev/client` 0.11.2.
+- Corrected bundled guidance on scheduled-activity type defaults and archive
+  writes, and the `action_execute_action` description, which now states that
+  `result` is `false` when the server action produces no action.
 
 ## [0.8.0]
 
