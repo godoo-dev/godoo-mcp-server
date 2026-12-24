@@ -74,6 +74,7 @@ For properties fields, first load `guidance_get(path="base/dynamic-properties.md
 
 ## Scope, side effects and uncertainty
 
+<!-- atlas: base/automation-write-triggers -->
 <!-- atlas: mail/chatter-follower-notifications -->
 Writes can trigger tracking, automations or notifications in Odoo. Do not add a
 chatter message or suppress auditing merely because a record was updated. Recipient
