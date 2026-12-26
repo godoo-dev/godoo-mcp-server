@@ -62,13 +62,14 @@ the [dynamic properties guide](dynamic-properties.md) for read, update and searc
 <!-- atlas: base/introspect-list-menus -->
 Use `discovery_list_menus` to browse the application menu structure.
 
-**When to use:** When you need to understand how the Odoo UI is organized — which
-sections are available to this caller, or to map
+**When to use:** When you need to understand how the Odoo UI is organized or map
 menu entries to the models they display.
 
-**What it returns:** A flat list of menu entries with parent references. Each entry has a display
-name, an identifier, and optionally a parent entry. Root entries help navigate
-visible applications; they are not a complete inventory of installed modules.
+**What it returns:** A flat list of `ir.ui.menu` entries with parent references.
+Each entry has a display name, an identifier, and optionally a parent entry.
+Entries are neither a complete inventory of installed modules nor proof of UI
+visibility or group access: on Odoo 19, `ir.ui.menu` searches no longer filter
+out actionless or group-restricted menus.
 
 ## Discover Before Operating
 

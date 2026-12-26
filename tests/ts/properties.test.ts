@@ -269,7 +269,7 @@ describe("friendly property contracts through the published client scope", () =>
       name: "Changed",
       [field]: {
         "opaque-priority": "opaque-normal",
-        "opaque-effort": false,
+        "opaque-effort": null,
         "opaque-tags": [],
         "opaque-enabled": false,
         "opaque-notes": "",
@@ -307,6 +307,59 @@ describe("friendly property contracts through the published client scope", () =>
       "opaque-enabled": false,
       "opaque-notes": "",
     });
+  });
+
+  it("clears integer and float properties with null on update while keeping false on create and domain", async () => {
+    memory.definitions.set(8, [
+      definition("opaque-int", "Count", "integer"),
+      definition("opaque-float", "Ratio", "float"),
+      definition("opaque-text", "Note", "char"),
+    ]);
+    const row = memory.rows.get(43) as PropertyObject;
+    row[field] = memory.entries(8, [0, 0, "kept"]);
+
+    expect(
+      (
+        await prepareUpdate(
+          memory.client,
+          model,
+          43,
+          { [field]: { count: null, ratio: null, note: null } },
+          {},
+        )
+      )[field],
+    ).toEqual({
+      "opaque-int": null,
+      "opaque-float": null,
+      "opaque-text": false,
+    });
+
+    expect(
+      (
+        await prepareCreate(
+          memory.client,
+          model,
+          { [field]: { count: null, ratio: null, note: null } },
+          { project_id: 8 },
+        )
+      )[field],
+    ).toEqual({
+      "opaque-int": false,
+      "opaque-float": false,
+      "opaque-text": false,
+    });
+
+    expect(
+      await compileDomain(memory.client, model, [
+        ["project_id", "=", 8],
+        [`properties.${field}.count`, "=", null],
+        [`properties.${field}.ratio`, "!=", null],
+      ]),
+    ).toEqual([
+      ["project_id", "=", 8],
+      [`${field}.opaque-int`, "=", false],
+      [`${field}.opaque-float`, "!=", false],
+    ]);
   });
 
   it.each([

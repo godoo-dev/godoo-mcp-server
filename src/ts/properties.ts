@@ -107,6 +107,15 @@ function optionsFor(definition: PropertyObject & { type: string }): Options {
   return options;
 }
 
+type EncodeOperation = "create" | "write";
+function clearedValue(kind: string, operation: EncodeOperation): unknown {
+  if (multiKind(kind)) return [];
+  // Odoo 19 ignores a write whose only change is 0 to false, so clear numbers with null.
+  // On create, null asks for the default instead.
+  if (operation === "write" && (kind === "integer" || kind === "float")) return null;
+  return false;
+}
+
 class Names {
   readonly definitions = new Map<string, Definition>();
   readonly separators = new Set<string>();
@@ -165,12 +174,12 @@ class Names {
         : {}),
     }));
   }
-  encode(name: string, value: unknown): unknown {
+  encode(name: string, value: unknown, operation: EncodeOperation = "create"): unknown {
     const definition = this.definition(name);
     if (!kinds.has(definition.kind)) changed();
     if (value === false && definition.kind !== "boolean")
       invalid("False is only valid for boolean properties; use null to clear.");
-    if (value === null) return ["tags", "many2many"].includes(definition.kind) ? [] : false;
+    if (value === null) return clearedValue(definition.kind, operation);
     if (definition.kind === "selection" || definition.kind === "tags") {
       const choices = definition.kind === "tags" ? value : [value];
       if (
@@ -535,11 +544,15 @@ function rejectRaw(fields: PropertyObject, values: PropertyObject): void {
 }
 
 // atlas: base/properties-type-taxonomy
-function encodePatch(names: Names, patch: PropertyObject): PropertyObject {
+function encodePatch(
+  names: Names,
+  patch: PropertyObject,
+  operation: EncodeOperation,
+): PropertyObject {
   return Object.fromEntries(
     Object.entries(patch).map(([name, value]) => [
       names.definition(name).id,
-      names.encode(name, value),
+      names.encode(name, value, operation),
     ]),
   );
 }
@@ -562,7 +575,11 @@ export async function prepareCreate(
         typeof info.definition_record === "string" ? values[info.definition_record] : undefined;
       if (!positiveId(parentId))
         invalid("Supply each properties container's positive definition-parent ID in values.");
-      result[container] = encodePatch(await namesFor(client, model, container, parentId), patch);
+      result[container] = encodePatch(
+        await namesFor(client, model, container, parentId),
+        patch,
+        "create",
+      );
     }
     return result;
   });
@@ -612,7 +629,10 @@ export async function prepareUpdate(
       );
       // Keep untouched omissions out of the replacement instead of writing explicit clears.
       for (const name of omitted) delete current[name];
-      result[container] = { ...encodePatch(names, current), ...encodePatch(names, patch) };
+      result[container] = {
+        ...encodePatch(names, current, "write"),
+        ...encodePatch(names, patch, "write"),
+      };
     }
     return result;
   });
