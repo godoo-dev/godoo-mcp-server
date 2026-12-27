@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2]
+
+### Changed
+
+- Updated bundled Odoo 19 guidance for `mail/activities` (explicit `user_id`
+  when an assignee is needed) and `discovery_list_menus` (menu search visibility
+  changes on Odoo 19).
+- Updated dependencies to `@godoo-dev/client@0.12.0`,
+  `@godoo-dev/testcontainers@1.1.4`, and `godoo-py` `0.6.3` (`godoo-client`,
+  `godoo-testcontainers`).
+
+### Fixed
+
+- Fixed Odoo 19 numeric (`integer`/`float`) dynamic property clearing in
+  `record_update` to send `null` instead of `false`, while preserving `false` on
+  create and in domains.
+
 ## [0.8.1]
 
 ### Fixed
