@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3]
+
 ### Fixed
 
 - Sign-in now reports `auth_connection_failed` when Odoo is unreachable, returns
