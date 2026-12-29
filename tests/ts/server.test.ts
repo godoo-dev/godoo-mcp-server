@@ -68,6 +68,10 @@ describe("public MCP contract", () => {
       expect(tool.annotations).toEqual(expected.annotations);
       expect(tool.description).toEqual(expected.description);
       expect(tool.outputSchema).toEqual(expected.outputSchema);
+      if (tool.name === "record_search" || tool.name === "record_read") {
+        expect(tool.inputSchema.properties.max_return_bytes.default).toBe(65536);
+        expect(tool.description).toContain("65536 UTF-8 JSON bytes");
+      }
     }
     await handler.close();
   });
@@ -563,6 +567,20 @@ describe("characterization of tool call outcomes and logging", () => {
     return { response, value, events, finished };
   }
 
+  it("returns an ordinary page inline without storage or a byte override", async () => {
+    const records = Array.from({ length: 80 }, (_, i) => ({ id: i + 1, name: `Partner ${i + 1}` }));
+    const fetch = odooFetch(() => records);
+    const args = { model: "res.partner", fields: ["name"] };
+    const search = await callTool("record_search", args, { fetch });
+    const ids = records.map(({ id }) => id);
+    const read = await callTool("record_read", { ...args, ids }, { fetch });
+    expect(search.value.result.structuredContent).toMatchObject({ records, count: 80 });
+    expect(read.value.result.structuredContent.records).toEqual(records);
+    for (const { value } of [read, search]) {
+      expect(Object.keys(value.result.structuredContent.web_urls)).toHaveLength(80);
+    }
+  });
+
   it("passes document projections and paging as the authenticated caller", async () => {
     const model = "res.partner";
     const specification = { child_ids: { fields: { name: {} } } };
@@ -594,11 +612,66 @@ describe("characterization of tool call outcomes and logging", () => {
     });
     const refused = await callTool("document_save", args, { fetch });
     expect(refused.finished?.category).toBe("odoo_rejected");
+    expect(refused.value.result.content[0].text).toBe(
+      "Odoo rejected the request: Unknown or readonly field: res.partner.name",
+    );
     expect(methods).toEqual(["fields_get"]);
     const saved = await callTool("document_save", { ...args, validate: false }, { fetch });
     expect(saved.value.result.structuredContent).toEqual({ records: [{ id: 7 }] });
     expect(methods).toEqual(["fields_get", "web_save"]);
   });
+
+  it.each([
+    [
+      "UserError",
+      "  Cannot confirm.\r\nCheck debug settings.\nTraceback (most recent call last):\nprivate",
+      "Cannot confirm.\nCheck debug settings.",
+    ],
+    ["ValidationError", "Invalid\u0000quantity\n  DEBUG: private", "Invalid quantity"],
+    ["UserError", "x".repeat(512), "x".repeat(512)],
+    ["ValidationError", "🌍".repeat(513), `${"🌍".repeat(511)}…`],
+    ["UserError", '  File "/private", line 42', ""],
+    ["UserError", undefined, ""],
+  ] as const)(
+    "returns only the bounded %s reason on a rejected write (%#)",
+    async (name, message, reason) => {
+      const { value, events, finished } = await rejectedSave(`odoo.exceptions.${name}`, message);
+      const text = reason ? `Odoo rejected the request: ${reason}` : "Odoo rejected the request";
+      expect(value.result).toMatchObject({ isError: true, content: [{ type: "text", text }] });
+      expect(finished).toMatchObject({ category: "odoo_rejected", outcome: "error" });
+      expect(JSON.stringify(events)).not.toContain("private");
+      if (reason) expect(JSON.stringify(events)).not.toContain(reason.split("\n")[0]);
+    },
+  );
+
+  it.each([
+    ["odoo.exceptions.AccessError", "access_denied", "Odoo access denied"],
+    ["odoo.exceptions.AccessDenied", "auth_failed", "Odoo authentication failed"],
+    ["jsonschema.ValidationError", "odoo_rejected", "Odoo rejected the request"],
+  ])("keeps %s distinct and private", async (name, category, text) => {
+    const { value, finished } = await rejectedSave(name, "private");
+    expect(value.result.content[0].text).toBe(text);
+    expect(finished?.category).toBe(category);
+  });
+
+  function rejectedSave(name: string, message: unknown) {
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      const { id, params } = JSON.parse(String(init?.body));
+      if (params.service === "common") return Response.json({ jsonrpc: "2.0", id, result: 2 });
+      const data = {
+        name,
+        message,
+        debug: "private",
+        arguments: ["private"],
+      };
+      return Response.json({ jsonrpc: "2.0", id, error: { code: 200, message: "private", data } });
+    };
+    return callTool(
+      "document_save",
+      { model: "res.partner", values: { name: "Example" }, validate: false },
+      { fetch },
+    );
+  }
 
   it("reports uncertainty only after dispatching the document write", async () => {
     const args = { model: "res.partner", values: { name: "Example" } };

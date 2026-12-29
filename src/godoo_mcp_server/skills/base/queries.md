@@ -11,14 +11,17 @@ For a small exact lookup, for example:
 
 ## Result delivery
 
-Both `record_search` and `record_read` default to `max_return_bytes=500`. Results
+Both `record_search` and `record_read` default to `max_return_bytes=65536` (64 KiB). Results
 at or below that many compact UTF-8 JSON bytes appear inline. Larger results
 return only a receipt with `delivery="artifact"`, a signed `download_url`, expiry,
 row count, byte size and SHA-256. The JSON file contains the same result object:
 `records`, `web_urls` and, for searches, the page's `count`. Query arguments and
 Odoo access rules are unchanged; delivery does not fetch extra rows.
 
-For bulk calculations, keep the default or use `max_return_bytes=0` to force a
+Without storage or a way to open the URL, narrow `fields`, lower the search
+`limit` or read fewer IDs at a time. Even one wide row can exceed the limit.
+
+For bulk calculations, use `max_return_bytes=0` to force a
 download even for a small page. Pass the receipt directly to calculation code,
 stream the URL into a workspace file, verify size/checksum, and parse the JSON
 there. Return only the requested summaries or explicitly bounded records. Do not
@@ -31,6 +34,8 @@ For an intentionally inline lookup, use a higher positive `max_return_bytes` or
 delivery. If storage fails, the tool returns a safe error instead of spilling the
 rows inline. Successful inline calls need no object storage. Search/read perform
 no Odoo business writes, but may create temporary copies in private object storage.
+If the operator selects inline delivery, the server ignores `max_return_bytes`
+and enforces the attachment size limit instead.
 
 <!-- atlas: base/search-paging-basic -->
 <!-- atlas: base/search-ordering-basic -->

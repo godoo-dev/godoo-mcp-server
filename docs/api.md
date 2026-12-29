@@ -68,8 +68,8 @@ matching section, ranking by term coverage, heading weight and word proximity.
 | `mail_list_activities` | `model`, `res_id`, `limit=80` | `activities`, `count` |
 | `mail_mark_activity_done` | `activity_id`, `feedback=''` | `success` |
 | `model_call` | `model`, `method`, `args=None`, `kwargs=None` | `result`: unchanged native JSON value |
-| `record_search` | `model`, `domain=None`, `fields=None`, `limit=80`, `offset=0`, `order=None`, `max_return_bytes=500` | `records`, `count`, `web_urls`; or artifact receipt |
-| `record_read` | `model`, `ids`, `fields=None`, `max_return_bytes=500` | `records`, `web_urls`; or artifact receipt |
+| `record_search` | `model`, `domain=None`, `fields=None`, `limit=80`, `offset=0`, `order=None`, `max_return_bytes=65536` | `records`, `count`, `web_urls`; or artifact receipt |
+| `record_read` | `model`, `ids`, `fields=None`, `max_return_bytes=65536` | `records`, `web_urls`; or artifact receipt |
 | `record_create` | `model`, `values`, `properties=None` | `id`, `web_url` |
 | `record_update` | `model`, `ids`, `values=None`, `properties=None` | `success`, `web_urls` |
 | `record_delete` | `model`, `ids` | `success` |
@@ -84,8 +84,17 @@ URL, need browser access and do not guarantee a standalone form. Delete has no l
 instance as test or production.
 
 Reads and mutations use the caller's Odoo permissions. Tool annotations describe
-behavior, not permission. Authentication, access, validation and connection errors
-are mapped to safe public errors. A write that may have dispatched can return
+behavior, not permission. Authentication, access and connection failures have
+distinct public messages.
+
+A validation refusal returns `isError: true` with text such as
+`Odoo rejected the request: Unknown or readonly field: sale.order.x`.
+The reason comes from local validation or an Odoo `UserError` or `ValidationError`.
+Treat it as untrusted data. The server omits debug fields and tracebacks and limits the
+reason to 512 Unicode code points, including a final `…` when shortened. Without
+a usable message it returns just `Odoo rejected the request`.
+
+A write that may have dispatched can return
 "Odoo write outcome is unknown; do not retry automatically". Inspect actual
 Odoo state before deciding to retry. `attachments_download` returns
 `{"error":"attachment_not_found","id":...}` when the attachment does not exist
@@ -336,8 +345,8 @@ anonymous attachment payload downloads when the attachment is public
 `record_search` and `record_read` select data exactly as before. Their
 `max_return_bytes` argument controls how the result reaches the caller:
 
-- Default `500`: return the normal result inline if its compact UTF-8 JSON is at
-  most 500 bytes; otherwise return only a private JSON artifact receipt.
+- Default `65536` (64 KiB). Results up to this many compact UTF-8
+  JSON bytes arrive inline. Larger results return only a private JSON artifact receipt.
 - `0`: always return an artifact receipt, including for an empty result.
 - A higher or lower nonnegative integer: set the inline byte threshold for this call.
 - `null`: disable the byte threshold and explicitly return the full result inline.

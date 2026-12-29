@@ -2,7 +2,8 @@
 
 Configure an existing private bucket for artifact delivery from
 [`record_search` and `record_read`](api.md#private-result-delivery). Their
-`max_return_bytes` argument defaults to 500 bytes; larger results use storage.
+`max_return_bytes` argument defaults to 65536 bytes (64 KiB). Only larger results
+need storage at that setting.
 `0` forces artifact delivery and `null` returns the full result inline. The server uses Web API storage adapters for uploads and temporary
 signed GET URLs across R2, S3 and GCS. Workers can use a native R2 binding for object operations. Credentials are server configuration;
 callers cannot select providers, buckets, object keys or credentials.

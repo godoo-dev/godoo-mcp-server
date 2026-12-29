@@ -49,6 +49,9 @@ Any caller reaching it can supply an Odoo target and credentials, or use configu
 fallback credentials. Restrict ingress to trusted callers; a managed gateway must
 enforce identity and replace caller-supplied credential headers.
 
+When validation fails, the tool can return up to 512 characters of the local
+validation or Odoo business message. Treat the reason as untrusted data.
+
 `HOST` defaults to `0.0.0.0` and `PORT` to `8000`. The [Dockerfile](Dockerfile)
 installs the candidate npm tarball and runs as a non-root user. Use the
 [full check](docs/development.md#full-check) to prepare its
@@ -118,10 +121,10 @@ Set storage variables in the server process environment (or the deployment's
 container environment and secret settings), alongside the Odoo credentials above.
 The server does not load a `.env` file automatically.
 
-`record_search` and `record_read` return private JSON download URLs when their
-result exceeds `max_return_bytes` (default **500 UTF-8 JSON bytes**). Use `0` to
-always request a URL, or `null` to return the full result inline. Small inline
-results need no storage; an oversized result without working storage fails safely.
+By default, `record_search` and `record_read` return up to **64 KiB** of compact
+UTF-8 JSON inline without storage. Larger results require storage and return a
+private download URL. Set `max_return_bytes` to `0` to always request a URL or
+`null` to return the full result inline.
 Unless the operator selects inline delivery (below), attachment bytes never pass
 through MCP JSON-RPC tool messages.
 `attachments_download` uses this storage

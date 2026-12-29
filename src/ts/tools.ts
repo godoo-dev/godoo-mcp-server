@@ -39,7 +39,7 @@ const fields = z.array(z.string()).nullable().optional();
 const ids = z.array(z.number().int());
 const limit = z.number().int().default(80);
 const offset = z.number().int().default(0);
-const maxReturnBytes = z.number().int().nonnegative().nullable().default(500);
+const maxReturnBytes = z.number().int().nonnegative().nullable().optional();
 const bodyFormat = z.enum(["md", "html", "txt"]).default("md");
 const markdown = new MarkdownIt("commonmark", { html: true, breaks: true, xhtmlOut: true }).enable([
   "table",

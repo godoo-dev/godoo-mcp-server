@@ -87,22 +87,32 @@ describe("record result delivery", () => {
     expect(JSON.parse(new TextDecoder().decode([...objects.values()][0].content))).toEqual(result);
   });
 
-  it("supports default 500, null inline and zero forced artifact without requiring storage for inline", async () => {
-    const result = { records: [], count: 0 };
+  it("keeps 64 KiB inline by default and requires storage for the next byte", async () => {
+    const result = { records: ["é"] };
+    const size = new TextEncoder().encode(JSON.stringify(result)).byteLength;
+    result.records[0] += "x".repeat(65536 - size);
     const runtime = { config: {} };
     expect(await deliverRecordResult(result, options, runtime)).toBe(result);
-    expect(
-      await deliverRecordResult(
-        { records: ["x".repeat(1000)] },
-        { ...options, maxReturnBytes: null },
-        runtime,
+    result.records[0] += "x";
+    await expect(deliverRecordResult(result, options, runtime)).rejects.toThrow(
+      "Private export storage is not configured correctly",
+    );
+    expect(await deliverRecordResult(result, options, fixture().runtime)).toMatchObject({
+      delivery: "artifact",
+      size_bytes: 65537,
+    });
+    expect(await deliverRecordResult(result, { ...options, maxReturnBytes: null }, runtime)).toBe(
+      result,
+    );
+  });
+
+  it("requires storage for a forced export even on an empty page", async () => {
+    await expect(
+      deliverRecordResult(
+        { records: [], count: 0 },
+        { ...options, maxReturnBytes: 0 },
+        { config: {} },
       ),
-    ).toHaveProperty("records");
-    await expect(
-      deliverRecordResult(result, { ...options, maxReturnBytes: 0 }, runtime),
-    ).rejects.toThrow("Private export storage is not configured correctly");
-    await expect(
-      deliverRecordResult({ records: ["x".repeat(1000)] }, options, runtime),
     ).rejects.toThrow("Private export storage is not configured correctly");
   });
 

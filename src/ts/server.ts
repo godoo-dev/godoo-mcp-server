@@ -47,6 +47,31 @@ export function resolveCredentials(request: Request, runtime: Runtime): Credenti
   return url && database && username && password ? { url, database, username, password } : missing;
 }
 
+function rejectionMessage(error: OdooValidationError): string {
+  const refusal = "Odoo rejected the request";
+  // The client's RPC error.message can fall back to the envelope's diagnostic text.
+  const local = error.code === undefined && error.data === undefined;
+  // The client also classifies third-party exceptions by substring, e.g. jsonschema.ValidationError.
+  // atlas: base/errors-rpc-standard-exception-context
+  const name = error.data?.name;
+  if (!local && name !== "odoo.exceptions.UserError" && name !== "odoo.exceptions.ValidationError")
+    return refusal;
+  const message = local ? error.message : error.data?.message;
+  if (typeof message !== "string") return refusal;
+
+  const reason = message
+    .replace(/\r\n?/g, "\n")
+    .replace(/(?![\n\t])\p{Cc}/gu, " ")
+    .split(/\bTraceback\b|\bDebug[ \t]*[:=]|^[ \t]*File "[^"\n]+", line \d+/im, 1)[0]
+    .trim();
+  if (!reason) return refusal;
+  const limit = 512;
+  // A code point takes at most two UTF-16 units. Avoid expanding the whole message.
+  const points = Array.from(reason.slice(0, 2 * limit + 1));
+  const detail = points.length > limit ? `${points.slice(0, limit - 1).join("")}…` : reason;
+  return `${refusal}: ${detail}`;
+}
+
 function safeError(
   error: unknown,
   state: {
@@ -70,7 +95,7 @@ function safeError(
   if (error instanceof OdooSafetyError)
     return new PublicError("Odoo operation was not approved", "write_not_approved");
   if (error instanceof OdooValidationError)
-    return new PublicError("Odoo rejected the request", "odoo_rejected");
+    return new PublicError(rejectionMessage(error), "odoo_rejected");
   if (state.write)
     return new PublicError(
       "Odoo write outcome is unknown; do not retry automatically",

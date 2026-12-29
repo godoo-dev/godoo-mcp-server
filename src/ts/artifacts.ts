@@ -202,7 +202,7 @@ export async function deliverRecordResult(
   runtime: Runtime,
 ): Promise<Record<string, unknown>> {
   runtime.signal?.throwIfAborted();
-  const bound = options.maxReturnBytes === undefined ? 500 : options.maxReturnBytes;
+  const { maxReturnBytes: bound = 64 * 1024 } = options;
   const inline = inlineDelivery(runtime.config);
   if (bound === null && !inline) return result;
   if (bound !== null && (!Number.isSafeInteger(bound) || bound < 0)) {
