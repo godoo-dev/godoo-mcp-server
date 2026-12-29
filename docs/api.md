@@ -183,9 +183,16 @@ encodes ordered `$commands` on One2many and Many2many fields. Use `create` with
 `values`, `update` with `id` and `values`, `link`, `unlink` or `delete` with `id`,
 `clear` alone or `set` with `ids`. Other field values pass through unchanged.
 
-By default, the client checks field names, readonly flags and command targets
-against the caller's live schema before dispatch. `validate=false` skips those
-reads. Odoo still enforces access rights and business rules. One `web_save`
+`record_create`, `record_update` and `document_save` check fields
+against the caller's live schema before writing, even with `validate=false`
+on `document_save`. They refuse unknown and readonly fields, including those
+in nested creates and updates. A direct create of `account.move` may set
+`move_type` when the schema lists it as a readonly selection.
+
+Use `document_save` for a record with lines. All three tools check both
+`$commands` and raw relation triples such as `[[1, 78, {"name":"Site visit"}]]`.
+Use zero for unused positions. Invalid commands stop the whole write.
+Odoo still enforces access rights and business rules. One `web_save`
 commits the document and its relation edits atomically. Preflight reads and
 separate calls share no rollback with that save. If the reply is lost, check
 the stored state before considering a retry.
@@ -215,10 +222,10 @@ normalizing false/null/scalar/container values or executing returned actions.
 The same tool calls `drilldown` with `args=[[42], <cell.drilldown_arg>]` and the
 same context. Method availability, signatures and effects depend on installed addons.
 
-This tool can write/delete data, so its annotations are conservative. It retains
-the client guard and caller identity, adds no confirmation or `safetyLevel`
-override, and never retries automatically. After an uncertain outcome, inspect
-actual state before retrying. Agent-facing usage is delivered in the bundled
+This tool can write or delete data using the caller's credentials. It adds
+no confirmation or field checks and never retries automatically.
+After an uncertain outcome, inspect actual state before retrying.
+Agent-facing usage is delivered in the bundled
 [Odoo guidance](../src/godoo_mcp_server/skills/SKILL.md#tool-boundaries).
 
 ## Friendly dynamic properties

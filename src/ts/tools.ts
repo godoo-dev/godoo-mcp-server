@@ -1,7 +1,6 @@
 import {
   type Domain,
   documentRead,
-  documentSave,
   documentSchema,
   documentSearchRead,
   formatRecordUrl,
@@ -31,6 +30,7 @@ import {
   readProperties,
 } from "./properties.js";
 import type { Operation, Registration, ToolArguments } from "./types.js";
+import { checkedSave } from "./write-values.js";
 
 const object = z.record(z.string(), z.unknown());
 const properties = z.record(z.string(), object).nullable().optional();
@@ -247,19 +247,8 @@ export function registerTools({ register }: Registration): void {
       values: object,
       validate: z.boolean().default(true),
     },
-    async ({ model, values, ...options }, op) => {
-      // The helper may read several schemas before it dispatches the mutation.
-      const records = await documentSave(
-        {
-          call(model, method, args, kwargs, options) {
-            if (method === "web_save") op.markWrite();
-            return op.client.call(model, method, args, kwargs, options);
-          },
-        },
-        model,
-        values,
-        options,
-      );
+    async ({ model, values, id, specification }, op) => {
+      const records = await checkedSave(op, model, values, { id, specification });
       return { records, ...audienceAnnotations(op, model, Object.keys(values), "write") };
     },
   );
@@ -447,10 +436,11 @@ export function registerTools({ register }: Registration): void {
   );
 
   add("record_create", { model: z.string(), values: object, properties }, async (args, op) => {
-    const payload =
+    const values =
       args.properties == null
         ? args.values
         : await prepareCreate(op.client, args.model, args.properties, args.values);
+    const [payload] = await checkedSave(op, args.model, values, "create");
     op.markWrite();
     // atlas: base/create-record-basic
     const id = await op.client.create(
@@ -469,7 +459,7 @@ export function registerTools({ register }: Registration): void {
     "record_update",
     { model: z.string(), ids, values: object.nullable().optional(), properties },
     async (args, op) => {
-      let payload = args.values ?? {};
+      let values = args.values ?? {};
       if (args.properties != null) {
         if (args.ids.length !== 1 || args.ids[0] <= 0) {
           throw new PublicError(
@@ -477,10 +467,11 @@ export function registerTools({ register }: Registration): void {
             "property_scope",
           );
         }
-        payload = await prepareUpdate(op.client, args.model, args.ids[0], args.properties, payload);
+        values = await prepareUpdate(op.client, args.model, args.ids[0], args.properties, values);
       } else if (args.values == null) {
         throw new PublicError("Supply values or properties to update", "update_values");
       }
+      const [payload] = await checkedSave(op, args.model, values, "update");
       op.markWrite();
       // atlas: base/write-record-basic
       const success = await op.client.write(

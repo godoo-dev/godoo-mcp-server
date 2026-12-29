@@ -18,7 +18,7 @@ resolved for the caller and company.
    `document_read` with `ids=[id]` and the same specification. A nested
    limit can leave only an ID in a row. Resolve ambiguity before writing.
 3. For an authorized change, call `document_save` with the model, `values`
-   and specification. Keep validation enabled. Pass the parent's `id` for
+   and specification. The server always checks fields. Pass the parent's `id` for
    an update and omit it for a create. To add a child without replacing
    existing contacts, include this command in `values`.
 

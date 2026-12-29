@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `record_create`, `record_update` and `document_save` check readonly fields and
+  nested relation commands even with `validate=false`. Raw commands require
+  three positions. Direct invoice creation can set readonly `account.move.move_type`.
+- Removed the incorrect safety guard claim from `model_call`.
+
 ## [0.8.2]
 
 ### Changed

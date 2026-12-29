@@ -161,7 +161,11 @@ describe("operational tools", () => {
     const read = vi.fn(() => ({ status: "fresh" as "fresh" | "stale", manifest }));
     const { invoke } = tools(
       {
-        call: vi.fn().mockResolvedValue({ datas: { type: "binary" } }),
+        call: vi
+          .fn()
+          .mockImplementation(async (model) =>
+            model === "ir.attachment" ? { datas: { type: "binary" } } : { name: { type: "char" } },
+          ),
         write: vi.fn().mockResolvedValue(true),
         getSession: () => ({ uid: 7, db: "testdb", session_id: "" }),
       },
@@ -259,6 +263,132 @@ describe("operational tools", () => {
     );
     expect(write).not.toHaveBeenCalled();
     expect(markWrite).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["record_create", {}],
+    ["record_update", { ids: [7, 8] }],
+    ["document_save", { id: 7, validate: false }],
+  ] as const)("checks ordinary and nested values before %s", async (tool, args) => {
+    const call = vi.fn().mockImplementation(async (model) =>
+      model === "sale.order"
+        ? {
+            state: { type: "selection", readonly: true },
+            order_line: { type: "one2many", relation: "sale.order.line" },
+            invoices: { type: "many2many", relation: "account.move", readonly: true },
+          }
+        : {
+            state: { type: "selection", readonly: true },
+            order_ids: { type: "many2many", relation: "sale.order" },
+          },
+    );
+    const create = vi.fn();
+    const write = vi.fn();
+    const { invoke, markWrite } = tools({ call, create, write });
+    const state = { state: "sale" };
+    const change = { $commands: [{ op: "update", id: 9, values: state }] };
+    for (const [values, field] of [
+      [state, "sale.order.state"],
+      [{ missing: true }, "sale.order.missing"],
+      [{ invoices: [[2, 9, 0]] }, "sale.order.invoices"],
+      [{ order_line: [[1, 9, state]] }, "sale.order.line.state"],
+      [{ order_line: [[0, 0, { order_ids: change }]] }, "sale.order.state"],
+      [
+        { order_line: { $commands: [{ op: "create", values: { order_ids: [[1, 7, state]] } }] } },
+        "sale.order.state",
+      ],
+    ] as const) {
+      await expect(invoke(tool, { ...args, model: "sale.order", values })).rejects.toThrow(
+        `Unknown or readonly field: ${field}`,
+      );
+    }
+    expect(markWrite).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(call.mock.calls.every(([, method]) => method === "fields_get")).toBe(true);
+  });
+
+  it("refuses malformed raw commands and commands on scalar fields", async () => {
+    const call = vi.fn().mockResolvedValue({
+      lines: { type: "one2many", relation: "line" },
+      name: { type: "char" },
+    });
+    const { invoke, markWrite } = tools({ call });
+    for (const values of [
+      { lines: [[true, 7, {}]] },
+      { lines: [[2, -1, 0]] },
+      { lines: [[4, 7]] },
+      { lines: [[5, 1, 0]] },
+      { lines: [[6, 0, [false]]] },
+      { lines: [[7, 0, 0]] },
+      { lines: { name: "child" } },
+      { name: [[2, 7, 0]] },
+    ]) {
+      await expect(invoke("record_create", { model: "order", values })).rejects.toThrow(
+        /command|record ID|One2many/,
+      );
+    }
+    expect(markWrite).not.toHaveBeenCalled();
+  });
+
+  it("sends the checked commands in order and leaves JSON arrays alone", async () => {
+    const call = vi.fn().mockResolvedValue({
+      children: { type: "one2many", relation: "contact" },
+      name: { type: "char" },
+      data: { type: "json" },
+    });
+    const write = vi.fn().mockResolvedValue(true);
+    const { invoke } = tools({ call, write });
+    const data = [[1, 9, { missing: true }]];
+    const links = [
+      [2, 4, 0],
+      [3, 5, 0],
+      [4, 6, 0],
+      [5, 0, 0],
+      [6, 0, [7]],
+    ];
+    const children = [
+      [0, 0, { children: { $commands: [{ op: "link", id: 8 }] } }],
+      [1, 2, { name: "Child" }],
+      ...links,
+    ];
+    await invoke("record_update", { model: "contact", ids: [1, 3], values: { data, children } });
+    expect(call).toHaveBeenCalledOnce();
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      "contact",
+      [1, 3],
+      { data, children: [[0, 0, { children: [[4, 8, 0]] }], ...children.slice(1)] },
+      undefined,
+    );
+    for (const children of [[4, 8], [], false, null]) {
+      await invoke("record_update", { model: "contact", ids: [1], values: { children } });
+      expect(write).toHaveBeenLastCalledWith("contact", [1], { children }, undefined);
+    }
+  });
+
+  it("allows readonly move_type only when directly creating an account.move", async () => {
+    const fields = { move_type: { type: "selection", readonly: true } };
+    const call = vi
+      .fn()
+      .mockImplementation(async (_, method) => (method === "fields_get" ? fields : [{ id: 7 }]));
+    const create = vi.fn().mockResolvedValue(7);
+    const { invoke, markWrite } = tools({ call, create });
+    const args = { model: "account.move", values: { move_type: "out_invoice" } };
+    await invoke("record_create", args);
+    expect(create).toHaveBeenCalledExactlyOnceWith(args.model, args.values, undefined);
+    expect(await invoke("document_save", args)).toEqual({ records: [{ id: 7 }] });
+    expect(call).toHaveBeenLastCalledWith(
+      args.model,
+      "web_save",
+      [[], args.values],
+      expect.anything(),
+    );
+    await expect(invoke("record_update", { ...args, ids: [7] })).rejects.toThrow("readonly");
+    await expect(invoke("document_save", { ...args, id: 7 })).rejects.toThrow("readonly");
+    await expect(invoke("record_create", { ...args, model: "other" })).rejects.toThrow("readonly");
+    call.mockResolvedValue({});
+    await expect(invoke("record_create", args)).rejects.toThrow("Unknown");
+    expect(markWrite).toHaveBeenCalledTimes(2);
   });
 
   it("merges attachment filters without changing the caller's domain", async () => {

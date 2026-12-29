@@ -187,6 +187,13 @@ async def test_quotation_document(odoo_mcp: httpx.AsyncClient, odoo_harness: Any
         await _call(odoo_mcp, "document_save", model=model, values=values, specification=spec)
     )["records"]
     assert saved["state"] == "draft"
+    refused = await _call(
+        odoo_mcp, "record_update", model=model, ids=[saved["id"]], values={"state": "sale"}
+    )
+    assert refused["isError"] is True
+    assert "readonly field: sale.order.state" in refused["content"][0]["text"]
+    (order,) = await client.read(model, saved["id"], ["state"])
+    assert order["state"] == "draft"
     (item,) = saved["order_line"]
     assert item["analytic_distribution"] == {account: 100}
     change = {"op": "update", "id": item["id"], "values": {"analytic_distribution": {account: 75}}}

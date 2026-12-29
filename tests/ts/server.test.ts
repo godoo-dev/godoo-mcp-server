@@ -67,6 +67,10 @@ describe("public MCP contract", () => {
       expect(tool.inputSchema).toEqual(expected.inputSchema);
       expect(tool.annotations).toEqual(expected.annotations);
       expect(tool.description).toEqual(expected.description);
+      if (["record_create", "record_update"].includes(tool.name)) {
+        expect(tool.description).toContain("document_save");
+      }
+      if (tool.name === "model_call") expect(tool.description).not.toContain("safety guard");
       expect(tool.outputSchema).toEqual(expected.outputSchema);
       if (tool.name === "record_search" || tool.name === "record_read") {
         expect(tool.inputSchema.properties.max_return_bytes.default).toBe(65536);
@@ -603,7 +607,7 @@ describe("characterization of tool call outcomes and logging", () => {
     ]);
   });
 
-  it("checks fields before a document save unless explicitly disabled", async () => {
+  it("checks fields before a document save even with validate false", async () => {
     const args = { model: "res.partner", id: 7, values: { name: "Example" } };
     const methods: unknown[] = [];
     const fetch = odooFetch(({ params }) => {
@@ -616,9 +620,9 @@ describe("characterization of tool call outcomes and logging", () => {
       "Odoo rejected the request: Unknown or readonly field: res.partner.name",
     );
     expect(methods).toEqual(["fields_get"]);
-    const saved = await callTool("document_save", { ...args, validate: false }, { fetch });
-    expect(saved.value.result.structuredContent).toEqual({ records: [{ id: 7 }] });
-    expect(methods).toEqual(["fields_get", "web_save"]);
+    const retry = await callTool("document_save", { ...args, validate: false }, { fetch });
+    expect(retry.value.result.content).toEqual(refused.value.result.content);
+    expect(methods).toEqual(["fields_get", "fields_get"]);
   });
 
   it.each([
@@ -658,6 +662,9 @@ describe("characterization of tool call outcomes and logging", () => {
     const fetch: typeof globalThis.fetch = async (_input, init) => {
       const { id, params } = JSON.parse(String(init?.body));
       if (params.service === "common") return Response.json({ jsonrpc: "2.0", id, result: 2 });
+      if (params.args[4] === "fields_get") {
+        return Response.json({ jsonrpc: "2.0", id, result: { name: { type: "char" } } });
+      }
       const data = {
         name,
         message,
@@ -680,7 +687,12 @@ describe("characterization of tool call outcomes and logging", () => {
     });
     const checked = await callTool("document_save", args, { fetch });
     expect(checked.finished?.category).toBe("connection_failed");
-    const dispatched = await callTool("document_save", { ...args, validate: false }, { fetch });
+    const dispatched = await callTool("document_save", args, {
+      fetch: odooFetch(({ params }) => {
+        if (params.args[4] === "fields_get") return { name: { type: "char" } };
+        throw new Error("disconnected");
+      }),
+    });
     expect(dispatched.finished?.category).toBe("unknown_write");
   });
 

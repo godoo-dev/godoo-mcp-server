@@ -40,7 +40,9 @@ commands and verification when a record and its lines must change together.
 ## Relation commands
 
 <!-- atlas: base/relations-rpc-commands -->
-Many2many/one2many values use command lists in `values`. To add an existing category
+For raw Many2many/One2many commands, supply all three positions in each
+command and use zero for unused positions. The server checks nested fields
+before writing. To add an existing category
 without replacing other categories, for a known permitted partner and category:
 
 ```json

@@ -83,8 +83,9 @@ Choose S3 or GCS explicitly to use those providers even when an R2 binding remai
 <!-- atlas: base/web-document-read-save -->
 
 Use the [document tools](docs/api.md#documents) to read a record with its lines
-or save them together. A save checks fields by default and commits the whole
-document atomically. Separate calls have no shared rollback.
+or save them together. `document_save`, `record_create` and `record_update`
+always check readonly fields and nested relation commands. One document save
+commits the whole document atomically. Separate calls have no shared rollback.
 
 ## Field audience metadata
 
