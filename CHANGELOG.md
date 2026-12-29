@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Sign-in now reports `auth_connection_failed` when Odoo is unreachable, returns
+  an HTTP error such as 502, or sends an invalid RPC response. A refused login
+  still reports `auth_failed`.
 - `record_create`, `record_update` and `document_save` check readonly fields and
   nested relation commands even with `validate=false`. Raw commands require
   three positions. Direct invoice creation can set readonly `account.move.move_type`.

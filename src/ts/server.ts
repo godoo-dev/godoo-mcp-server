@@ -6,7 +6,6 @@ import {
   OdooNetworkError,
   OdooProtocolError,
   OdooSafetyError,
-  OdooTimeoutError,
   OdooValidationError,
 } from "@godoo-dev/client";
 import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
@@ -84,7 +83,9 @@ function safeError(
   if (error instanceof PublicError) return error;
   if (state.responseLimitExceeded)
     return new PublicError("Attachment exceeds the attachment size limit", "export_failed");
-  if (!state.authenticated && state.network)
+  const connectionFailed =
+    state.network || error instanceof OdooNetworkError || error instanceof OdooProtocolError;
+  if (!state.authenticated && connectionFailed)
     return new PublicError("Odoo authentication connection failed", "auth_connection_failed");
   if (error instanceof OdooAuthError)
     return new PublicError("Odoo authentication failed", "auth_failed");
@@ -101,13 +102,7 @@ function safeError(
       "Odoo write outcome is unknown; do not retry automatically",
       "unknown_write",
     );
-  if (
-    state.network ||
-    error instanceof OdooNetworkError ||
-    error instanceof OdooTimeoutError ||
-    error instanceof OdooProtocolError
-  )
-    return new PublicError("Odoo connection failed", "connection_failed");
+  if (connectionFailed) return new PublicError("Odoo connection failed", "connection_failed");
   return new PublicError("Odoo request failed", "odoo_error");
 }
 

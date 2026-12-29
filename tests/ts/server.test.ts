@@ -513,8 +513,7 @@ describe("characterization of operation transport bounds", () => {
         async () => true,
       ),
     );
-    // A null body is handed to the SDK untouched, so it is not a transport failure.
-    expect(empty.category).toBe("auth_failed");
+    expect(empty.category).toBe("auth_connection_failed");
     const malformed = await operationError(
       withOperation(
         new Request("https://mcp.test/mcp"),
@@ -523,8 +522,7 @@ describe("characterization of operation transport bounds", () => {
         async () => true,
       ),
     );
-    // A buffered but unparsable reply is the SDK's failure, not a transport failure.
-    expect(malformed.category).toBe("auth_failed");
+    expect(malformed.category).toBe("auth_connection_failed");
     let calls = 0;
     const failing = await operationError(
       withOperation(
@@ -725,10 +723,29 @@ describe("characterization of tool call outcomes and logging", () => {
     }
   });
 
-  it("logs sanitized Odoo failures with their public category", async () => {
-    const { value, finished } = await callTool("users_whoami", {});
+  it.each([
+    [
+      "unreachable host",
+      async () => {
+        throw new Error("private-secret");
+      },
+    ],
+    ["HTTP 502", async () => new Response("Bad Gateway", { status: 502 })],
+    ["invalid RPC envelope", async () => Response.json({})],
+  ] as const)("reports a sign-in connection failure for %s", async (_, fetch) => {
+    const { value, finished } = await callTool("users_whoami", {}, { fetch });
     expect(value.result.content[0].text).toBe("Odoo authentication connection failed");
     expect(finished).toMatchObject({ outcome: "error", category: "auth_connection_failed" });
+  });
+
+  it("reports a refused login when Odoo returns false", async () => {
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      const { id } = JSON.parse(String(init?.body));
+      return Response.json({ jsonrpc: "2.0", id, result: false });
+    };
+    const { value, finished } = await callTool("users_whoami", {}, { fetch });
+    expect(value.result.content[0].text).toBe("Odoo authentication failed");
+    expect(finished).toMatchObject({ outcome: "error", category: "auth_failed" });
   });
 
   it("carries an inline attachment once, as an embedded resource beside the receipt", async () => {

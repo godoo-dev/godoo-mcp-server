@@ -18,11 +18,11 @@ importers:
         specifier: 5.20261115.1
         version: 5.20261115.1
       '@godoo-dev/client':
-        specifier: 0.13.1
-        version: 0.13.1
+        specifier: 0.13.2
+        version: 0.13.2
       '@godoo-dev/testcontainers':
-        specifier: 1.1.6
-        version: 1.1.6(@godoo-dev/client@0.13.1)
+        specifier: 1.1.7
+        version: 1.1.7(@godoo-dev/client@0.13.2)
       '@modelcontextprotocol/node':
         specifier: 2.1.2
         version: 2.1.2(@modelcontextprotocol/server@2.4.0)
@@ -458,13 +458,13 @@ packages:
     resolution: {integrity: sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==}
     engines: {node: '>=14'}
 
-  '@godoo-dev/client@0.13.1':
-    resolution: {integrity: sha512-JA7HvvjIUY91k5y6OsstnU6reyjMOvaUqnoj3fJbyj7/4N6fS1osVJmxQJvx8fYR8Cj//hrYF//5iPDzjDzuEA==}
+  '@godoo-dev/client@0.13.2':
+    resolution: {integrity: sha512-v3CnMVUIGmGYgGFrMIsAoHwdr3E6GJie0R6/yuMHuIyW4SVRAa3ebfrQ1/r21YSrFXO0m/+ZTDo69JxkCjSNgQ==}
 
-  '@godoo-dev/testcontainers@1.1.6':
-    resolution: {integrity: sha512-GeNja8wDixeyYFqxA4wfuzbdO6g3RTt/x9moDuPIhrZPVKi/wO1VLkVNItX++GOZEEzVVvR0WwE1YJh6DLZqmA==}
+  '@godoo-dev/testcontainers@1.1.7':
+    resolution: {integrity: sha512-A0WkuEUxZg5MrjQpfz3+ml9+ZnhLf4Z3EMf+z4N9P4OhB1yG3tGbCEO/d79qfgGXuA4MTFncCMdpLl9FXC7nAg==}
     peerDependencies:
-      '@godoo-dev/client': 0.13.1
+      '@godoo-dev/client': 0.13.2
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -2439,15 +2439,15 @@ snapshots:
 
   '@fastify/busboy@2.1.1': {}
 
-  '@godoo-dev/client@0.13.1':
+  '@godoo-dev/client@0.13.2':
     dependencies:
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
-  '@godoo-dev/testcontainers@1.1.6(@godoo-dev/client@0.13.1)':
+  '@godoo-dev/testcontainers@1.1.7(@godoo-dev/client@0.13.2)':
     dependencies:
-      '@godoo-dev/client': 0.13.1
+      '@godoo-dev/client': 0.13.2
       '@testcontainers/postgresql': 10.28.0
       debug: 4.4.3
       dockerode: 4.0.12
