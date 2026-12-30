@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4]
+
 ### Changed
 
 - Updated dependencies to `@godoo-dev/client@0.13.3` and

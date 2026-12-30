@@ -1,6 +1,6 @@
 {
   "name": "@godoo-dev/mcp-server",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Stateless operational Odoo MCP for Node and Cloudflare Workers",
   "repository": {
     "type": "git",
