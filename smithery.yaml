@@ -1,0 +1,30 @@
+# The server speaks Streamable HTTP at /mcp; it has no stdio mode.
+# Each request carries the caller's Odoo credentials in the X-Odoo-* headers.
+startCommand:
+  type: http
+  configSchema:
+    type: object
+    required: [odooUrl, odooDatabase, odooUsername, odooPassword]
+    properties:
+      odooUrl:
+        type: string
+        description: Odoo base URL
+        x-from: { header: x-odoo-url }
+      odooDatabase:
+        type: string
+        description: Odoo database name
+        x-from: { header: x-odoo-database }
+      odooUsername:
+        type: string
+        description: Odoo login
+        x-from: { header: x-odoo-username }
+      odooPassword:
+        type: string
+        description: Odoo password or API key
+        x-from: { header: x-odoo-password }
+  commandFunction: |-
+    () => ({
+      command: "npx",
+      args: ["-y", "@godoo-dev/mcp-server"],
+      env: { HOST: "127.0.0.1", PORT: "8000" }
+    })

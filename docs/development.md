@@ -154,6 +154,13 @@ archive without recompilation. Existing registry bytes are accepted only when
 identity matches; preserve a partial release's candidate before recovery.
 No merge or passing check grants publication, deployment or business-write authority.
 
+`server.json` describes the npm package and image to the official MCP Registry.
+It repeats the `package.json` version in its top-level `version`, the npm
+`version` and the image tag. Update all three when preparing a release. Its
+`name` must equal `mcpName` in `package.json` and the
+`io.modelcontextprotocol.server.name` label in the [Dockerfile](../Dockerfile).
+The publish workflow does not submit it to the registry.
+
 `main` remains the sole long-lived integration/release branch. Changes arrive on
 it as commits published from the development hub, and a pull request opened here
 is closed automatically. Preserve unique, dirty, active and ambiguous worktrees; release cleanup needs

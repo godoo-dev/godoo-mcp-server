@@ -1,0 +1,102 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.godoo-dev/godoo-mcp-server",
+  "title": "Godoo MCP Server",
+  "description": "Per-user operational MCP server for Odoo 18 & 19",
+  "version": "0.8.4",
+  "websiteUrl": "https://github.com/godoo-dev/godoo-mcp-server#readme",
+  "repository": {
+    "url": "https://github.com/godoo-dev/godoo-mcp-server",
+    "source": "github",
+    "id": "1256475950"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@godoo-dev/mcp-server",
+      "version": "0.8.4",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:8000/mcp",
+        "headers": [
+          {
+            "name": "X-Odoo-Url",
+            "description": "Odoo base URL",
+            "placeholder": "https://odoo.example.com",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Database",
+            "description": "Odoo database name",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Username",
+            "description": "Odoo login",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Password",
+            "description": "Odoo password or API key",
+            "isRequired": true,
+            "isSecret": true
+          }
+        ]
+      },
+      "environmentVariables": [
+        {
+          "name": "HOST",
+          "description": "Listen address",
+          "value": "127.0.0.1"
+        },
+        {
+          "name": "PORT",
+          "description": "Listen port",
+          "value": "8000"
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/godoo-dev/godoo-mcp-server:0.8.4",
+      "runtimeHint": "docker",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--publish",
+          "description": "Publish the server on loopback only",
+          "value": "127.0.0.1:8000:8000"
+        }
+      ],
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:8000/mcp",
+        "headers": [
+          {
+            "name": "X-Odoo-Url",
+            "description": "Odoo base URL",
+            "placeholder": "https://odoo.example.com",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Database",
+            "description": "Odoo database name",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Username",
+            "description": "Odoo login",
+            "isRequired": true
+          },
+          {
+            "name": "X-Odoo-Password",
+            "description": "Odoo password or API key",
+            "isRequired": true,
+            "isSecret": true
+          }
+        ]
+      }
+    }
+  ]
+}

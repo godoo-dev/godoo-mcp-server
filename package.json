@@ -1,13 +1,32 @@
 {
   "name": "@godoo-dev/mcp-server",
   "version": "0.8.4",
+  "mcpName": "io.github.godoo-dev/godoo-mcp-server",
   "description": "Stateless operational Odoo MCP for Node and Cloudflare Workers",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "odoo",
+    "odoo-18",
+    "odoo-19",
+    "erp",
+    "ai-agents",
+    "claude",
+    "cloudflare-workers",
+    "typescript"
+  ],
+  "homepage": "https://github.com/godoo-dev/godoo-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/godoo-dev/godoo-mcp-server/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/godoo-dev/godoo-mcp-server.git"
   },
   "type": "module",
   "license": "LGPL-3.0-or-later",
+  "author": "Marc Fargas <marc@marcfargas.com>",
   "engines": {
     "node": ">=24"
   },
@@ -31,6 +50,9 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node .github/build/build.mjs",
     "typecheck": "tsc --noEmit",

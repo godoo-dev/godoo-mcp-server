@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- npm keywords, homepage, issue tracker, author and `mcpName`, and OCI image
+  labels, so registries can describe the package and image and verify who owns them.
+- Discovery manifests for the official MCP Registry (`server.json`), Glama
+  (`glama.json`) and Smithery (`smithery.yaml`).
+
 ## [0.8.4]
 
 ### Changed
