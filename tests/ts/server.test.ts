@@ -748,6 +748,48 @@ describe("characterization of tool call outcomes and logging", () => {
     expect(finished).toMatchObject({ outcome: "error", category: "auth_failed" });
   });
 
+  it.each([
+    "psycopg2.OperationalError",
+    "builtins.KeyError",
+    "odoo.exceptions.AccessError",
+    "odoo.exceptions.MissingError",
+    "odoo.exceptions.UserError",
+    "odoo.exceptions.ValidationError",
+  ])("reports %s during sign-in as a private server error", async (name) => {
+    const { value, events, finished } = await failedSignIn(name);
+    expect(value.result).toMatchObject({
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: "Odoo authentication could not complete; check the database name and the Odoo server",
+        },
+      ],
+    });
+    expect(finished).toMatchObject({ outcome: "error", category: "auth_server_error" });
+    expect(JSON.stringify([value, events])).not.toMatch(/private|Traceback/);
+  });
+
+  it("reports AccessDenied during sign-in as a refused login", async () => {
+    const { value, finished } = await failedSignIn("odoo.exceptions.AccessDenied");
+    expect(value.result.content[0].text).toBe("Odoo authentication failed");
+    expect(finished).toMatchObject({ outcome: "error", category: "auth_failed" });
+  });
+
+  function failedSignIn(name: string) {
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      const { id } = JSON.parse(String(init?.body));
+      const data = {
+        name,
+        message: "private message",
+        debug: "Traceback (most recent call last):\nprivate",
+        arguments: ["private"],
+      };
+      return Response.json({ jsonrpc: "2.0", id, error: { code: 200, message: "private", data } });
+    };
+    return callTool("users_whoami", {}, { fetch });
+  }
+
   it("carries an inline attachment once, as an embedded resource beside the receipt", async () => {
     const fetch = odooFetch((body) =>
       JSON.stringify(body).includes('"datas"')

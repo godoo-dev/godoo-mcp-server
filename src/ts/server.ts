@@ -5,6 +5,7 @@ import {
   OdooMissingError,
   OdooNetworkError,
   OdooProtocolError,
+  OdooRpcError,
   OdooSafetyError,
   OdooValidationError,
 } from "@godoo-dev/client";
@@ -89,6 +90,12 @@ function safeError(
     return new PublicError("Odoo authentication connection failed", "auth_connection_failed");
   if (error instanceof OdooAuthError)
     return new PublicError("Odoo authentication failed", "auth_failed");
+  // Odoo reports a wrong database name and a database outage alike, so name both.
+  if (!state.authenticated && error instanceof OdooRpcError)
+    return new PublicError(
+      "Odoo authentication could not complete; check the database name and the Odoo server",
+      "auth_server_error",
+    );
   if (error instanceof OdooAccessError)
     return new PublicError("Odoo access denied", "access_denied");
   if (error instanceof OdooMissingError)

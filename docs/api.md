@@ -87,6 +87,19 @@ Reads and mutations use the caller's Odoo permissions. Tool annotations describe
 behavior, not permission. Authentication, access and connection failures have
 distinct public messages.
 
+A failed sign-in returns `isError: true` with one of these messages. The category
+appears in the server's `tool_call_finished` log event:
+
+| Category | Message | Meaning |
+| --- | --- | --- |
+| `auth_failed` | `Odoo authentication failed` | Odoo refused the login |
+| `auth_connection_failed` | `Odoo authentication connection failed` | Odoo was unreachable, returned an HTTP error or sent an invalid RPC response |
+| `auth_server_error` | `Odoo authentication could not complete; check the database name and the Odoo server` | Odoo answered with a server error, for example for a wrong database name or during a database outage |
+
+`auth_server_error` says nothing about the username or password. Odoo's replies do
+not reliably separate a wrong database name from an outage, and the server omits
+Odoo's error details.
+
 A validation refusal returns `isError: true` with text such as
 `Odoo rejected the request: Unknown or readonly field: sale.order.x`.
 The reason comes from local validation or an Odoo `UserError` or `ValidationError`.

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated dependencies to `@godoo-dev/client@0.13.3` and
+  `@godoo-dev/testcontainers@1.1.8`.
+
+### Fixed
+
+- Sign-in now reports `auth_server_error` with "Odoo authentication could not
+  complete; check the database name and the Odoo server" when Odoo answers with
+  a server error, such as a wrong database name or a database outage. It
+  previously reported `auth_failed`, which now means only that Odoo refused the
+  login.
+
 ## [0.8.3]
 
 ### Fixed
