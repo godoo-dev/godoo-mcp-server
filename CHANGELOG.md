@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Releases now publish `server.json` to the official MCP Registry with GitHub
+  OIDC, after the npm package and image are published.
+
 ## [0.8.5]
 
 ### Added

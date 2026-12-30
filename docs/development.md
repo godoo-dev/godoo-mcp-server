@@ -159,7 +159,13 @@ It repeats the `package.json` version in its top-level `version`, the npm
 `version` and the image tag. Update all three when preparing a release. Its
 `name` must equal `mcpName` in `package.json` and the
 `io.modelcontextprotocol.server.name` label in the [Dockerfile](../Dockerfile).
-The publish workflow does not submit it to the registry.
+
+After npm and GHCR promotion succeeds, the publish workflow's `mcp-registry` job
+validates the tagged `server.json` and publishes it to the official MCP Registry.
+It uses a checksum-pinned `mcp-publisher` and GitHub OIDC, with no stored secret.
+An identical active version is accepted; different content for a published version
+fails. The job does not fail the run, so check its own result. To retry it,
+re-run only that job once the GitHub Release exists, within GitHub's 30-day limit.
 
 `main` remains the sole long-lived integration/release branch. Changes arrive on
 it as commits published from the development hub, and a pull request opened here
