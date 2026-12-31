@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -55,6 +56,29 @@ def _value(result: dict[str, Any]) -> Any:
 def _events(log: str, **matching: str) -> list[dict[str, Any]]:
     events = [json.loads(line) for line in log.splitlines() if line.startswith("{")]
     return [event for event in events if all(event.get(k) == v for k, v in matching.items())]
+
+
+async def _drained_log(client: httpx.AsyncClient, log: Path) -> str:
+    """Return everything a running server logged before this call.
+
+    An image's output reaches the file through Docker, so it can trail the HTTP reply.
+    The stream keeps its order: once a later call's final event is in the file, so is
+    every earlier line, and an event still absent was never logged.
+    """
+    barrier = str(uuid.uuid4())
+    client.headers["x-request-id"] = barrier
+    await _call(client, "guidance_get")
+    try:
+        async with asyncio.timeout(10):
+            while True:
+                # The last line may still be partly written.
+                text = log.read_text().rpartition("\n")[0]
+                if _events(text, event="tool_call_finished", request_id=barrier):
+                    break
+                await asyncio.sleep(0.05)
+    except TimeoutError:
+        raise AssertionError(f"MCP log did not reach the barrier call: {log.read_text()}") from None
+    return "\n".join(line for line in text.splitlines() if barrier not in line)
 
 
 async def _assert_user_isolation(clients: Any, credentials: tuple[str, str], **kwargs: Any) -> None:
@@ -476,13 +500,12 @@ async def test_identity_acl_and_safe_telemetry(
             portal, "record_create", model="res.partner.category", values={"name": "must be denied"}
         )
     assert denied["isError"] is True
-    events = _events(
-        default_mcp[1].read_text(),
-        event="tool_call_finished",
-    )
+    async with odoo_clients() as client:
+        text = await _drained_log(client, default_mcp[1])
+    events = _events(text, event="tool_call_finished")
     assert {e["category"] for e in events} >= {"success", "access_denied"}
-    assert second_user_credentials[1] not in default_mcp[1].read_text()
-    assert "must be denied" not in default_mcp[1].read_text()
+    assert second_user_credentials[1] not in text
+    assert "must be denied" not in text
 
 
 async def test_process_credentials_and_correlation(
@@ -494,9 +517,10 @@ async def test_process_credentials_and_correlation(
     async with odoo_clients(server_url=url) as client:
         client.headers["x-request-id"] = request_id
         await _call(client, "users_whoami")
-    assert _events(log.read_text(), event="tool_call_finished", request_id=request_id)
-    assert second_user_credentials[1] not in log.read_text()
-    assert "res.users" not in log.read_text()
+        text = await _drained_log(client, log)
+    assert _events(text, event="tool_call_finished", request_id=request_id)
+    assert second_user_credentials[1] not in text
+    assert "res.users" not in text
 
 
 @pytest.mark.parametrize("guidance_route", ["resource", "tool"])
@@ -582,11 +606,13 @@ async def test_sdk_guidance_chatter_workflow(
     assert "<strong>Review</strong>" in message["body"]
     assert f'data-oe-id="{partner_id}"' in message["body"]
     assert "&lt;" not in message["body"]
-    finished = _events(log.read_text(), event="tool_call_finished", request_id=request_id)
+    async with odoo_clients(server_url=url) as connection:
+        text = await _drained_log(connection, log)
+    finished = _events(text, event="tool_call_finished", request_id=request_id)
     assert all(event["category"] == "success" for event in finished)
     assert sum(event["tool"] == "mail_post_message" for event in finished) == 1
     assert any(event["tool"] == "guidance_get" for event in finished) is (guidance_route == "tool")
-    assert marker not in log.read_text()
+    assert marker not in text
 
 
 async def test_sdk_acl_denial_has_no_write(
@@ -617,12 +643,14 @@ async def test_sdk_acl_denial_has_no_write(
     assert not await odoo_harness.client.search_read(
         "res.partner.category", [["name", "=", marker]], fields=["id"]
     )
-    events = _events(log.read_text(), event="tool_call_finished", request_id=request_id)
+    async with odoo_clients(server_url=url) as connection:
+        text = await _drained_log(connection, log)
+    events = _events(text, event="tool_call_finished", request_id=request_id)
     assert len(events) == 1
     assert events[0]["tool"] == "record_create"
     assert events[0]["category"] == "access_denied"
     assert events[0]["outcome"] == "error"
-    assert marker not in log.read_text()
+    assert marker not in text
 
 
 @pytest.mark.parametrize("interruption", ["drop", "disconnect", "kill", "keepalive"])
@@ -682,7 +710,9 @@ async def test_committed_write_is_not_replayed(
             else:
                 await _assert_user_isolation(odoo_clients, second_user_credentials, server_url=url)
             await _assert_single_write(reply, odoo_harness)
-            finished = _events(log.read_text(), event="tool_call_finished", request_id=request_id)
+            # A killed server takes no barrier call; its log ended with the awaited process.
+            text = log.read_text() if interruption == "kill" else await _drained_log(client, log)
+            finished = _events(text, event="tool_call_finished", request_id=request_id)
             if interruption == "kill":
                 assert not finished, "a killed process cannot emit final telemetry"
             else:
@@ -690,8 +720,8 @@ async def test_committed_write_is_not_replayed(
                 assert finished[0]["category"] == (
                     "success" if interruption == "keepalive" else "unknown_write"
                 )
-            assert _events(log.read_text(), event="tool_call_started", request_id=request_id)
-            assert reply.marker not in log.read_text()
+            assert _events(text, event="tool_call_started", request_id=request_id)
+            assert reply.marker not in text
         finally:
             reply.release.set()
             call.cancel()
